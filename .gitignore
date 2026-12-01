@@ -1,5 +1,7 @@
 .build/
 .swiftpm/
-/dist/*
-!/dist/Spotlight Be Gone.app/
+build/
+dist/
+.idea/
+.vscode/
 .DS_Store

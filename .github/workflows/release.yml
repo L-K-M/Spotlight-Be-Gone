@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']        # e.g. v1.2.0, created and pushed by scripts/release.sh
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write       # needed to create the GitHub Release
+
+env:
+  APP_NAME: Spotlight Be Gone
+  # Download names use the repository name, so they carry no spaces.
+  ASSET_BASE: Spotlight-Be-Gone
+
+jobs:
+  release:
+    name: Build & publish (unsigned)
+    runs-on: macos-26
+    timeout-minutes: 45   # don't let a wedged build stall a release for 6h
+    steps:
+      # Actions are pinned to immutable commit SHAs: a mutable tag can be
+      # repointed at tampered code, a commit SHA cannot. This workflow holds
+      # contents:write and produces the exact bytes users download.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing in this job runs git after checkout; don't leave a
+          # contents:write token sitting in .git/config for the whole build.
+          persist-credentials: false
+
+      # Keep in step with ci.yml, which proves this toolchain on every PR.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '26.6'
+
+      - name: Version from tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      # Gate the release on the test suite: a tag on a broken commit must not
+      # publish.
+      - name: Test
+        run: swift test
+
+      # build-app.sh builds the universal release binary, assembles the .app and
+      # ad-hoc signs it (identity "-"). There is no Developer ID certificate or
+      # notarization, but Apple silicon needs a signature to launch the app.
+      - name: Build the app
+        run: scripts/build-app.sh --universal
+
+      # Inspect the artifact users download, not the source tree: the namespace,
+      # the architectures and the tagged version must be what the bundle declares,
+      # for the app and for the askpass helper it carries.
+      - name: Assert the built app's identity, architectures and version
+        run: |
+          app="$PWD/dist/$APP_NAME.app"
+          plist="$app/Contents/Info.plist"
+          test -f "$plist" || { echo "::error::$APP_NAME.app was not built"; exit 1; }
+          ident=$(plutil -extract CFBundleIdentifier raw "$plist")
+          test "$ident" = "ch.lkmc.SpotlightBeGone" || { echo "::error::CFBundleIdentifier is '$ident', expected ch.lkmc.SpotlightBeGone"; exit 1; }
+          plist_version=$(plutil -extract CFBundleShortVersionString raw "$plist")
+          test "$plist_version" = "$VERSION" || { echo "::error::plist version '$plist_version' does not match tag version '$VERSION'; run scripts/release.sh instead of tagging by hand"; exit 1; }
+          for exe in MacOS/SpotlightBeGone Helpers/SpotlightAuthorization; do
+            archs=$(lipo -archs "$app/Contents/$exe")
+            for arch in arm64 x86_64; do
+              case " $archs " in
+                *" $arch "*) ;;
+                *) echo "::error::$exe lacks $arch (it has: $archs)"; exit 1 ;;
+              esac
+            done
+          done
+          helper_id=$(codesign --display --verbose=2 "$app/Contents/Helpers/SpotlightAuthorization" 2>&1 | sed -n 's/^Identifier=//p')
+          test "$helper_id" = "ch.lkmc.SpotlightBeGone.authorization" || { echo "::error::the askpass helper is signed as '$helper_id', expected ch.lkmc.SpotlightBeGone.authorization"; exit 1; }
+          codesign --verify --deep --strict "$app"
+          echo "APP_PATH=$app" >> "$GITHUB_ENV"
+
+      # Asset names say what they contain: <base>-v<version>-macos-universal.
+      - name: Package zip + DMG
+        run: |
+          ZIP="$RUNNER_TEMP/$ASSET_BASE-v$VERSION-macos-universal.zip"
+          DMG="$RUNNER_TEMP/$ASSET_BASE-v$VERSION-macos-universal.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP"
+          # The disk image holds the app and an Applications link to drop it on.
+          staging="$RUNNER_TEMP/dmg"
+          mkdir "$staging"
+          ditto "$APP_PATH" "$staging/$APP_NAME.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname "$APP_NAME" -srcfolder "$staging" -ov -format UDZO "$DMG"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "DMG=$DMG" >> "$GITHUB_ENV"
+
+      # Open both archives and check the app inside each, so a packaging slip
+      # cannot publish an empty, stale or broken download.
+      - name: Verify the packaged app
+        run: |
+          check() {
+            local got
+            got=$(plutil -extract CFBundleShortVersionString raw "$1/$APP_NAME.app/Contents/Info.plist") \
+              || { echo "::error::$2 does not contain $APP_NAME.app"; exit 1; }
+            test "$got" = "$VERSION" || { echo "::error::$2 holds version '$got', expected '$VERSION'"; exit 1; }
+            codesign --verify --deep --strict "$1/$APP_NAME.app" \
+              || { echo "::error::the app in $2 fails codesign verification"; exit 1; }
+          }
+          unzipped="$RUNNER_TEMP/unzipped"
+          ditto -x -k "$ZIP" "$unzipped"
+          check "$unzipped" "$(basename "$ZIP")"
+          hdiutil verify "$DMG"
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$DMG" >/dev/null
+          check "$mnt" "$(basename "$DMG")"
+          hdiutil detach "$mnt" >/dev/null
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          name: ${{ env.APP_NAME }} ${{ env.VERSION }}
+          files: |
+            ${{ env.DMG }}
+            ${{ env.ZIP }}
+          # A pre-release tag (contains a hyphen, e.g. v1.1.0-beta.1) must be
+          # marked as a prerelease and NOT made "latest".
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          body: |
+            Runs on Apple silicon and Intel Macs with macOS 14 or later.
+
+            ### Unsigned build
+
+            The app is ad-hoc signed, not signed with a Developer ID or notarized, so macOS blocks its first launch. To open it:
+
+            - On macOS 15 or later, try to open the app once, then open **System Settings › Privacy & Security** and click **Open Anyway**.
+            - On macOS 14, Control-click the app, choose **Open**, then confirm with **Open**.
+            - Or run `xattr -dr com.apple.quarantine "/Applications/Spotlight Be Gone.app"`.
+
+      # Never trust an upload: download what GitHub actually serves for the tag
+      # and byte-compare it against what was just built. A truncated or corrupt
+      # upload would otherwise ship silently.
+      - name: Verify published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/published"
+          gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/published" \
+            --pattern "$(basename "$ZIP")" --pattern "$(basename "$DMG")"
+          failed=0
+          for f in "$ZIP" "$DMG"; do
+            if ! cmp -- "$f" "$RUNNER_TEMP/published/$(basename "$f")"; then
+              # The published copy provably differs from what was built: take it
+              # down before failing, so users can't keep downloading corrupt
+              # bytes while someone investigates.
+              gh release delete-asset "$GITHUB_REF_NAME" "$(basename "$f")" -y \
+                || echo "::warning::failed to remove mismatched asset $(basename "$f"); take it down manually"
+              echo "::error::published $(basename "$f") differed from the built artifact and was removed"
+              failed=1
+            fi
+          done
+          [ "$failed" -eq 0 ] || exit 1

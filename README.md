@@ -1,19 +1,29 @@
 # Spotlight Be Gone
 
+> [!IMPORTANT]
+> LLM disclosure: This codebase was written with substantial help from large language models: AI coding agents working from the [`AGENTS.md`](AGENTS.md) brief in this repo.
+
+**Latest release:** v<!-- version -->1.2.0<!-- /version --> · [Download](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest)
+
 A native Mac utility for checking Spotlight CPU use, controlling indexing on individual local volumes, and managing the system metadata service.
 
 ## Open the app
 
-The included app is built for Apple silicon. Double-click **dist/Spotlight Be Gone.app** in Finder. The app reads system status on launch. Each change has a confirmation that shows the target and command, followed by macOS administrator authorization when required.
+Download the zip or disk image from the [latest release](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest) and move **Spotlight Be Gone.app** into Applications. It runs on Apple silicon and Intel Macs with macOS 14 or later. The app is not notarized, so macOS blocks its first launch: on macOS 15 or later, try to open it once, then click **Open Anyway** in **System Settings › Privacy & Security**; on macOS 14, Control-click the app and choose **Open**.
 
-To build from source on macOS 14 or later with Xcode or the Swift 5.9+ command line tools installed, run these commands.
+The app reads system status on launch. Each change has a confirmation that shows the target and command, followed by macOS administrator authorization when required.
+
+## Build from source
+
+Use macOS 14 or later with Xcode or the Swift 5.9+ command line tools.
 
 ```sh
-./scripts/build-app.sh
-swift test
+scripts/build.sh            # build dist/Spotlight Be Gone.app and show it in Finder
+scripts/build.sh --install  # also copy it to /Applications (add --run to launch it)
+swift test                  # run the tests
 ```
 
-The script produces a locally signed app for the build Mac’s architecture. The app can be moved into Applications.
+`scripts/build.sh` uses the shared `lkm-build` engine: clone [release-tool](https://github.com/L-K-M/release-tool) and run `./install.sh` once. Without it, `scripts/build-app.sh` builds the same app. Local builds are ad-hoc signed for the build Mac's architecture; `scripts/build-app.sh --universal` builds for Apple silicon and Intel, as the release workflow does.
 
 ## Follow a CPU spike
 
@@ -48,3 +58,7 @@ macOS can reject changes to this protected service even after authorization. The
 Command behavior was checked against the installed `man mdutil` and `man launchctl` on macOS 27.2.1. Apple's guides describe Spotlight Privacy, rebuilding, and the restrictions enforced by SIP. [Spotlight Privacy](https://support.apple.com/guide/mac-help/mchl1bb43b84/mac) · [Rebuild the Spotlight index](https://support.apple.com/en-us/102321) · [System Integrity Protection](https://support.apple.com/guide/security/secb7ea06b49/web)
 
 App Tamer documents its grouped Spotlight reading and per-core CPU scale. [Spotlight grouping](https://www.stclairsoft.com/blog/2019/06/24/app-tamer-2-4-6-supports-catalina-fixes-management-of-spotlight-indexing/) · [CPU percentages](https://stclairsoft.com/AppTamer/faq.html)
+
+## License
+
+Spotlight Be Gone's own code is released under the [Unlicense](LICENSE). The app bundles no third-party components: it has no Swift package dependencies and links only the system frameworks, so no third-party notices ship inside it. A future dependency or bundled asset must add its license and notices before release.
