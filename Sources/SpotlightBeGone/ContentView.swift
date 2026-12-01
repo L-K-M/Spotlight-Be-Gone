@@ -27,12 +27,12 @@ struct ContentView: View {
                         case .service:
                             if let service = model.snapshot?.service {
                                 ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = OperationRequest($0) }
-                                    .disabled(model.running != nil || model.refreshing)
+                                    .disabled(model.running != nil)
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
                                 VolumeView(volume: volume) { pending = OperationRequest($0, volume: volume) }
-                                    .disabled(model.running != nil || model.refreshing)
+                                    .disabled(model.running != nil)
                             } else if model.snapshot == nil { loading }
                             else { ContentUnavailableView("Volume disconnected", systemImage: "externaldrive.badge.xmark") }
                         }
@@ -92,7 +92,7 @@ struct ContentView: View {
                 }
                 HStack(spacing: 8) {
                     FieldStripe().frame(width: 23)
-                    Text("PEST CONTROL").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.45)
+                    Text("PEST CONTROL").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.45).fixedSize()
                         .foregroundStyle(Color.marigold)
                     FieldStripe()
                 }.padding(.horizontal, 4)

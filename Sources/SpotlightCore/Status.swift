@@ -76,6 +76,10 @@ public enum StatusProbe {
     }
 
     private static func readVolumes() async -> [Volume] {
+        let before = mountedFileSystems()
+        let result = await CommandRunner.read("/usr/bin/mdutil", ["-a", "-s"])
+        let after = mountedFileSystems()
+        let statuses = bulkIndexingStatuses(result, mountPaths: Set(before.keys).union(after.keys))
         let keys: Set<URLResourceKey> = [.volumeNameKey, .volumeUUIDStringKey, .volumeIsLocalKey, .volumeIsBrowsableKey]
         let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(keys),
                                                             options: [.skipHiddenVolumes]) ?? []
@@ -90,10 +94,19 @@ public enum StatusProbe {
                 let targetURL = URL(fileURLWithPath: spotlightMount(for: path), isDirectory: true)
                 let uuid = (try? targetURL.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString
                 group.addTask {
-                    let result = await CommandRunner.read("/usr/bin/mdutil", ["-s", spotlightMount(for: path)])
-                    let status = indexingStatus(code: result.status, output: result.output)
-                    return Volume(path: path, name: name, uuid: uuid, indexing: status.state,
-                                  indexingDetail: status.detail, store: storeState(volumePath: path))
+                    async let store = storeState(volumePath: path)
+                    let target = targetURL.path
+                    let status: IndexPolicy
+                    if let identity = before[target], after[target] == identity, let observed = statuses[target] {
+                        status = observed
+                    } else if target.contains(where: \.isNewline) {
+                        status = (.unknown, "The disk name spans multiple lines in the mdutil report.")
+                    } else {
+                        let single = await CommandRunner.read("/usr/bin/mdutil", ["-s", target])
+                        status = indexingStatus(code: single.status, output: single.output)
+                    }
+                    return await Volume(path: path, name: name, uuid: uuid, indexing: status.state,
+                                        indexingDetail: status.detail, store: store)
                 }
             }
             var volumes: [Volume] = []
@@ -105,6 +118,38 @@ public enum StatusProbe {
                 return order == .orderedSame ? $0.path < $1.path : order == .orderedAscending
             }
         }
+    }
+
+    typealias IndexPolicy = (state: IndexingState, detail: String)
+
+    // mdutil can print a mounted disk using its Data-volume alias. Collapse only this
+    // known prefix. Startup's "/" and its Data mount have independent Spotlight policy.
+    static func bulkIndexingStatuses(_ result: CommandResult, mountPaths: Set<String>) -> [String: IndexPolicy] {
+        guard result.status == 0, !mountPaths.isEmpty,
+              !mountPaths.contains(where: { $0.contains(where: \.isNewline) }) else { return [:] }
+        var sections: [String: [String]] = [:]
+        var ambiguous: Set<String> = []
+        var current: String?
+        for line in result.output.components(separatedBy: .newlines) where !line.isEmpty {
+            if line.hasPrefix("/") {
+                guard line.hasSuffix(":") else { return [:] }
+                let path = String(line.dropLast())
+                let mount = path.hasPrefix("/System/Volumes/Data/Volumes/")
+                    ? String(path.dropFirst("/System/Volumes/Data".count)) : path
+                if sections[mount] != nil { ambiguous.insert(mount) }
+                sections[mount] = []
+                current = mount
+            } else if let current {
+                sections[current, default: []].append(line)
+            }
+        }
+        var statuses: [String: IndexPolicy] = [:]
+        for (mount, lines) in sections where mountPaths.contains(mount) && !ambiguous.contains(mount) {
+            guard lines.count == 1, let line = lines.first, line.first?.isWhitespace == true else { continue }
+            let policy = indexingStatus(code: 0, output: line)
+            if policy.state != .unknown { statuses[mount] = policy }
+        }
+        return statuses
     }
 
     static func indexingStatus(code: Int32, output: String) -> (state: IndexingState, detail: String) {
@@ -121,23 +166,42 @@ public enum StatusProbe {
         }
     }
 
-    // Hold the mount open while checking its directory entry, including when a disk is ejected.
-    // On supported macOS systems, the startup disk's writable metadata lives on the Data volume.
-    static func storeState(volumePath: String) -> StoreState {
-        let path = spotlightMount(for: volumePath)
-        let fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
-        guard fd >= 0 else { return .unknown }
-        defer { close(fd) }
-        var fileSystem = statfs()
-        guard fstatfs(fd, &fileSystem) == 0 else { return .unknown }
-        let mount = withUnsafeBytes(of: &fileSystem.f_mntonname) { bytes in
-            String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
+    // Consult the cached mount table without traversing the disk. A detached volume may
+    // leave an empty mountpoint behind, so validate the same filesystem on both sides.
+    private struct MountIdentity: Equatable {
+        let device: Int32
+        let type: Int32
+    }
+
+    private static func mountedFileSystems() -> [String: MountIdentity] {
+        var buffer: UnsafeMutablePointer<statfs>?
+        let count = getmntinfo_r_np(&buffer, MNT_NOWAIT)
+        guard let buffer else { return [:] }
+        defer { free(buffer) }
+        var identities: [String: MountIdentity] = [:]
+        for var mount in UnsafeBufferPointer(start: buffer, count: Int(count)) {
+            let mountPath = withUnsafeBytes(of: &mount.f_mntonname) { bytes in
+                String(decoding: bytes.prefix(while: { $0 != 0 }), as: UTF8.self)
+            }
+            identities[mountPath] = MountIdentity(device: mount.f_fsid.val.0, type: mount.f_fsid.val.1)
         }
-        guard mount == path else { return .unknown }
-        var info = stat()
-        let result = fstatat(fd, ".Spotlight-V100", &info, AT_SYMLINK_NOFOLLOW)
-        if result != 0 { return errno == ENOENT ? .absent : .unknown }
-        return (info.st_mode & S_IFMT) == S_IFDIR ? .present : .unknown
+        return identities
+    }
+
+    static func storeState(volumePath: String) async -> StoreState {
+        let path = spotlightMount(for: volumePath)
+        guard let identity = mountedFileSystems()[path] else { return .unknown }
+        let child = path + "/.Spotlight-V100"
+        // BSD stat defaults to lstat, so a symlink cannot stand in for a store.
+        let result = await CommandRunner.read("/usr/bin/stat", ["-f", "%HT %d", child], timeout: 3)
+        guard mountedFileSystems()[path] == identity else { return .unknown }
+        return storeState(from: result, child: child, device: identity.device)
+    }
+
+    static func storeState(from result: CommandResult, child: String, device: Int32) -> StoreState {
+        if result.status == 0, result.output == "Directory \(device)" { return .present }
+        if result.status == 1, result.output == "stat: \(child): stat: No such file or directory" { return .absent }
+        return .unknown
     }
 
     private static func serviceInfo() async -> ServiceInfo {

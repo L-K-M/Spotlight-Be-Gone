@@ -13,6 +13,51 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(StatusProbe.indexingStatus(code: 1, output: path + "Indexing enabled.").state, .unknown)
     }
 
+    func testBulkReportUsesExactMountedPathsAndDistinctStartupStanzas() {
+        let report = """
+        /:
+        \tIndexing enabled.
+        /System/Volumes/Data:
+        \tIndexing and searching disabled.
+        /System/Volumes/Data/Volumes/Backup disk:
+        \tIndexing disabled.
+        /Volumes/Backup disk 2:
+        \tIndexing enabled.
+        /System/Volumes/Preboot:
+        \tIndexing enabled.
+        """
+        let mounts: Set<String> = ["/", "/System/Volumes/Data", "/Volumes/Backup disk", "/Volumes/Backup disk 2", "/Volumes/Backup"]
+        let statuses = StatusProbe.bulkIndexingStatuses(CommandResult(status: 0, output: report), mountPaths: mounts)
+        XCTAssertEqual(statuses["/"]?.state, .enabled)
+        XCTAssertEqual(statuses["/System/Volumes/Data"]?.state, .searchDisabled)
+        XCTAssertEqual(statuses["/Volumes/Backup disk"]?.state, .disabled)
+        XCTAssertEqual(statuses["/Volumes/Backup disk 2"]?.state, .enabled)
+        XCTAssertNil(statuses["/Volumes/Backup"])
+        XCTAssertNil(statuses["/System/Volumes/Preboot"])
+    }
+
+    func testBulkReportIsolatesErrorsAndRejectsAmbiguousOrMultilineNames() {
+        let report = """
+        /Volumes/A:
+        \tIndexing enabled.
+        /Volumes/B:
+        \tError: unknown indexing state.
+        /Volumes/C:
+        \tIndexing enabled.
+        /System/Volumes/Data/Volumes/C:
+        \tIndexing disabled.
+        """
+        let mounts: Set<String> = ["/Volumes/A", "/Volumes/B", "/Volumes/C"]
+        let result = CommandResult(status: 0, output: report)
+        let statuses = StatusProbe.bulkIndexingStatuses(result, mountPaths: mounts)
+        XCTAssertEqual(statuses["/Volumes/A"]?.state, .enabled)
+        XCTAssertNil(statuses["/Volumes/B"])
+        XCTAssertNil(statuses["/Volumes/C"])
+        XCTAssertTrue(StatusProbe.bulkIndexingStatuses(result, mountPaths: mounts.union(["/Volumes/line\nbreak"])).isEmpty)
+        XCTAssertTrue(StatusProbe.bulkIndexingStatuses(CommandResult(status: 0, output: "/Volumes/A\nfragment:\n\tIndexing enabled."), mountPaths: mounts).isEmpty)
+        XCTAssertTrue(StatusProbe.bulkIndexingStatuses(CommandResult(status: -1, output: "timed out"), mountPaths: mounts).isEmpty)
+    }
+
     func testServiceRuntimeUsesTheTopLevelProperties() {
         let output = """
         system/com.apple.metadata.mds = {
@@ -52,9 +97,34 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(StatusProbe.sipState(code: 1, output: "System Integrity Protection status: disabled."), "Unknown")
     }
 
-    func testMissingMountCannotBeReportedAsAnAbsentIndex() {
+    func testMissingMountCannotBeReportedAsAnAbsentIndex() async {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
-        XCTAssertEqual(StatusProbe.storeState(volumePath: path), .unknown)
-        XCTAssertEqual(StatusProbe.storeState(volumePath: "/private/tmp"), .unknown)
+        let missing = await StatusProbe.storeState(volumePath: path)
+        let ordinaryDirectory = await StatusProbe.storeState(volumePath: "/private/tmp")
+        XCTAssertEqual(missing, .unknown)
+        XCTAssertEqual(ordinaryDirectory, .unknown)
+    }
+
+    func testStoreMetadataRequiresTheRightEntryOnTheRightDevice() {
+        let child = "/Volumes/Backup HD/.Spotlight-V100"
+        func state(_ status: Int32, _ output: String) -> StoreState {
+            StatusProbe.storeState(from: CommandResult(status: status, output: output), child: child, device: 9)
+        }
+        XCTAssertEqual(state(0, "Directory 9"), .present)
+        XCTAssertEqual(state(0, "Directory 19"), .unknown)
+        XCTAssertEqual(state(0, "Symbolic Link 9"), .unknown)
+        XCTAssertEqual(state(1, "stat: \(child): stat: No such file or directory"), .absent)
+        XCTAssertEqual(state(1, "stat: /different: stat: No such file or directory"), .unknown)
+        XCTAssertEqual(state(1, "stat: \(child): stat: Operation not permitted"), .unknown)
+        XCTAssertEqual(state(-1, "The status check timed out."), .unknown)
+    }
+
+    func testSlowReadReturnsByItsDeadline() async {
+        // Ignore TERM to exercise expiry independently of a cooperative child.
+        let started = ContinuousClock.now
+        let result = await CommandRunner.read("/bin/sh", ["-c", "trap '' TERM; exec /bin/sleep 4"], timeout: 0.1)
+        XCTAssertLessThan(started.duration(to: .now), .seconds(2))
+        XCTAssertNotEqual(result.status, 0)
+        XCTAssertTrue(result.output.contains("timed out"))
     }
 }
