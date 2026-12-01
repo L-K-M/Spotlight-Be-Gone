@@ -33,11 +33,13 @@ Choose a disk in the sidebar to see its indexing policy and whether its Spotligh
 
 A directory marked **Present** can belong to a disabled volume. **Unknown** means the app could not determine that state. Disabling indexing can reduce search results in Finder and apps that rely on the index.
 
+If macOS reports **could not resolve path**, check that the disk is still mounted. **View recovery steps** in the action log offers a checked command to copy into Terminal. Terminal can request removable-volume access in your login session. After the command finishes, use **Refresh** to see the disk’s current state.
+
 ## System service
 
 **System service** shows whether `com.apple.metadata.mds` is registered and running, its persistent launch policy, and System Integrity Protection status. **Unload** and **Load** control the current registration using `launchctl bootout` and `bootstrap`. **Disable** and **Enable** change the persistent launch policy. To restore a disabled and unloaded service, enable its launch policy, load it, and then turn indexing on for the volumes you want.
 
-macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state. The action log lasts for the current app session.
+macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state. If macOS explicitly refuses an unload because SIP is enabled, the log explains the refusal and the app disables further unload attempts for that session while SIP remains enabled. Per-volume indexing controls remain available. The action log lasts for the current app session.
 
 ## References
 

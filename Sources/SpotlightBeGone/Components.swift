@@ -1,28 +1,80 @@
 import SwiftUI
 
 extension Color {
-    static let evergreen = Color(red: 0.07, green: 0.24, blue: 0.21)
-    static let leaf = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.48, green: 0.85, blue: 0.72, alpha: 1)
-            : NSColor(srgbRed: 0.08, green: 0.39, blue: 0.30, alpha: 1)
-    })
-    static let cardFill = Color(nsColor: .controlBackgroundColor)
+    static let evergreen = Color(red: 0.090, green: 0.208, blue: 0.176)
+    static let marigold = Color(red: 0.953, green: 0.769, blue: 0.322)
+    static let fieldPaper = Color(red: 1, green: 0.961, blue: 0.867)
+    static let leaf = adaptive(light: 0x306147, dark: 0xC1DDA7)
+    static let fieldGround = adaptive(light: 0xF4EFDf, dark: 0x1C2925)
+    static let cardFill = adaptive(light: 0xFFFCF3, dark: 0x283830)
+    static let fieldRule = adaptive(light: 0xCECAB4, dark: 0x4F6154)
+
+    private static func adaptive(light: Int, dark: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+                           green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
+}
+
+// Printed diagonal rule used on the service patch and the instrument panel.
+struct FieldStripe: View {
+    var body: some View {
+        Canvas { context, size in
+            for x in stride(from: -12.0, to: size.width + 12, by: 14) {
+                var mark = Path()
+                mark.move(to: CGPoint(x: x, y: size.height))
+                mark.addLine(to: CGPoint(x: x + 5, y: 0))
+                mark.addLine(to: CGPoint(x: x + 11, y: 0))
+                mark.addLine(to: CGPoint(x: x + 6, y: size.height))
+                mark.closeSubpath()
+                context.fill(mark, with: .color(.marigold))
+            }
+        }
+        .frame(height: 5)
+        .accessibilityHidden(true)
+    }
 }
 
 struct PageHeader: View {
     let symbol: String
     let title: String
     let subtitle: String
+    var showsMascot = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 22, weight: .medium)).foregroundStyle(Color.leaf)
-                Text(title).font(.system(size: 29, weight: .semibold)).tracking(-0.8)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 8) {
+                    if !showsMascot {
+                        Image(systemName: symbol).font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(Color.evergreen).frame(width: 33, height: 33)
+                            .background(Color.marigold, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    Text(title).font(.system(size: showsMascot ? 37 : 30, weight: .heavy, design: .serif))
+                        .tracking(-1).fixedSize(horizontal: false, vertical: true)
+                }
+                Text(subtitle).font(.callout)
+                    .foregroundStyle(showsMascot ? Color.evergreen.opacity(0.84) : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
-            Text(subtitle).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-        }.accessibilityElement(children: .combine)
+            if showsMascot {
+                Spacer(minLength: 2)
+                PestBadge().frame(width: 136, height: 78)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(showsMascot ? 16 : 0)
+        .foregroundStyle(showsMascot ? Color.evergreen : Color.primary)
+        .background {
+            if showsMascot {
+                RoundedRectangle(cornerRadius: 10).fill(Color.fieldPaper)
+                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.evergreen.opacity(0.35)) }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -33,16 +85,18 @@ struct MetricCard: View {
     let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: symbol).font(.callout).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
             HStack(spacing: 9) {
                 Circle().fill(tint).frame(width: 8, height: 8)
-                Text(value).font(.system(size: 21, weight: .semibold)).tracking(-0.4)
+                Text(value).font(.system(size: 24, weight: .bold, design: .rounded))
+                    .tracking(-0.5).monospacedDigit()
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-        .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.09)) }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+        .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.fieldRule) }
         .accessibilityElement(children: .combine)
     }
 }
@@ -52,11 +106,14 @@ struct ActionGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 12) {
+                Text(title).font(.system(size: 15, weight: .bold, design: .serif))
+                Rectangle().fill(Color.fieldRule).frame(height: 1).accessibilityHidden(true)
+            }
             VStack(spacing: 0) { content }
-                .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.09)) }
+                .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.fieldRule) }
         }
     }
 }

@@ -26,7 +26,7 @@ struct ContentView: View {
                             LogView(entries: model.entries)
                         case .service:
                             if let service = model.snapshot?.service {
-                                ServiceView(service: service) { pending = OperationRequest($0) }
+                                ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = OperationRequest($0) }
                                     .disabled(model.running != nil || model.refreshing)
                             } else { loading }
                         case .volume(let path):
@@ -38,14 +38,17 @@ struct ContentView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 30).padding(.top, 24).padding(.bottom, 22)
+                    .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 22)
                 }.id(page)
                 if let entry = model.notice, page != .log {
                     HStack(spacing: 10) {
                         Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
                         Text("\(entry.request.kind.rawValue) · \(entry.outcome.rawValue)").lineLimit(2)
                         Spacer()
-                        Button("View log") { page = .log; model.notice = nil }
+                        Button(entry.terminalRecoveryCommand == nil ? "View log" : "View recovery steps") {
+                            page = .log
+                            model.notice = nil
+                        }
                         Button { model.notice = nil } label: { Image(systemName: "xmark") }
                             .buttonStyle(.plain).accessibilityLabel("Dismiss status")
                     }
@@ -55,7 +58,7 @@ struct ContentView: View {
                 footer
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(Color.fieldGround)
         }
         .tint(.leaf)
         .sheet(item: $pending) { request in
@@ -78,11 +81,24 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 37, height: 37)
-                    .accessibilityHidden(true)
-                Text("Spotlight Be Gone").font(.system(size: 16, weight: .semibold)).tracking(-0.45)
-            }.padding(.horizontal, 14).padding(.top, 18).padding(.bottom, 28)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 9) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: -3) {
+                        Text("Spotlight").font(.system(size: 14, weight: .bold, design: .serif))
+                        Text("Be Gone!").font(.system(size: 27, weight: .heavy, design: .serif)).italic().tracking(-1)
+                    }.foregroundStyle(Color.fieldPaper)
+                }
+                HStack(spacing: 8) {
+                    FieldStripe().frame(width: 23)
+                    Text("PEST CONTROL").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.45)
+                        .foregroundStyle(Color.marigold)
+                    FieldStripe()
+                }.padding(.horizontal, 4)
+            }
+            .padding(.horizontal, 15).padding(.top, 13).padding(.bottom, 22)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Spotlight Be Gone pest control")
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     sectionTitle("Monitor")
@@ -115,8 +131,8 @@ struct ContentView: View {
     }
 
     private func sectionTitle(_ title: String) -> some View {
-        Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.1)
-            .foregroundStyle(.white.opacity(0.63)).padding(.leading, 11).padding(.bottom, 3)
+        Text(title.uppercased()).font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.1)
+            .foregroundStyle(Color.fieldPaper.opacity(0.68)).padding(.leading, 11).padding(.bottom, 3)
     }
 
     private func sidebarStatus(_ state: IndexingState) -> String {
@@ -137,13 +153,13 @@ struct ContentView: View {
                 Image(systemName: symbol).frame(width: 17).font(.system(size: 15))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.system(size: 13, weight: active ? .semibold : .medium)).lineLimit(2)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.72)) }
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76)) }
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(active ? Color.evergreen : Color.fieldPaper)
             .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
-            .background(active ? Color.white.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .background(active ? Color.marigold : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
     }

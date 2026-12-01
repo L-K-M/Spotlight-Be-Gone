@@ -35,11 +35,39 @@ final class OperationTests: XCTestCase {
         }
     }
 
+    func testTerminalRecoveryCommandPreservesGuardScriptAndVolumeArguments() async throws {
+        let volume = disk(path: "/Volumes/Léa's \"$disk\"\n$(printf unexpected); * ! \\")
+        for kind in [OperationKind.startIndexing, .stopIndexing, .stopSearching, .eraseIndex, .rebuildIndex] {
+            let request = OperationRequest(kind, volume: volume)
+            let command = try XCTUnwrap(request.terminalRecoveryCommand)
+            let expected = ["/usr/bin/sudo"] + (try request.authorizedArguments())
+            // Parse the pasted text as arguments to the shell built-in set. This never invokes sudo.
+            let inspect = "set -- " + command + "\n" + #"printf '%s\0' "$@""#
+            for shell in ["/bin/sh", "/bin/zsh"] {
+                let parsed = await CommandRunner.read(shell, ["-f", "-c", inspect])
+                XCTAssertEqual(parsed.status, 0)
+                XCTAssertEqual(parsed.output, expected.joined(separator: "\0") + "\0", "\(kind) in \(shell)")
+            }
+        }
+    }
+
+    func testServiceActionsAndInvalidVolumesHaveNoTerminalRecoveryCommand() {
+        for kind in [OperationKind.loadService, .unloadService, .enableService, .disableService] {
+            XCTAssertNil(OperationRequest(kind).terminalRecoveryCommand)
+            XCTAssertNil(OperationRequest(kind, volume: disk()).terminalRecoveryCommand)
+        }
+        XCTAssertNil(OperationRequest(.eraseIndex).terminalRecoveryCommand)
+        for path in ["", "../relative", "/Volumes/truncated\0path"] {
+            XCTAssertNil(OperationRequest(.stopIndexing, volume: disk(path: path)).terminalRecoveryCommand)
+        }
+    }
+
     func testInvalidTargetCannotProduceAnAuthorizedCommand() {
         for id in [nil, "invalid"] as [String?] {
             let volume = Volume(path: "/Volumes/Example", name: "Example", uuid: id,
                                 indexing: .disabled, indexingDetail: "", store: .present)
             XCTAssertThrowsError(try OperationRequest(.eraseIndex, volume: volume).authorizedArguments())
+            XCTAssertNil(OperationRequest(.eraseIndex, volume: volume).terminalRecoveryCommand)
         }
         XCTAssertThrowsError(try OperationRequest(.eraseIndex).authorizedArguments())
         XCTAssertThrowsError(try OperationRequest(.eraseIndex, volume: disk(path: "../Test")).authorizedArguments())
@@ -144,7 +172,7 @@ final class OperationTests: XCTestCase {
         let absent = snapshot([disk(store: .absent)])
         let denied = CommandResult(status: 1, output: "Operation not permitted")
         XCTAssertEqual(request.outcome(for: denied, snapshot: absent), .failed)
-        for output in ["Must be root to run this command", "/Volumes/Test:\n Error: failed to remove index"] {
+        for output in ["Must be root to run this command", "Could not resolve path /Volumes/Test", "/Volumes/Test:\n Error: failed to remove index"] {
             XCTAssertEqual(request.outcome(for: CommandResult(status: 0, output: output), snapshot: absent), .failed)
         }
         let cancelled = CommandResult(status: 1, output: "execution error: User canceled. (-128)")

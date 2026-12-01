@@ -73,11 +73,20 @@ public struct OperationRequest: Identifiable, Sendable {
     public var targetName: String { volume?.name ?? "This Mac" }
     public var targetPath: String { volume.map { spotlightMount(for: $0.path) } ?? "system/com.apple.metadata.mds" }
 
+    private static func shellQuoted(_ argument: String) -> String {
+        "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
     public var preview: String {
         if let flags = kind.mdutilFlags {
-            return (["/usr/bin/mdutil"] + flags + ["'" + targetPath.replacingOccurrences(of: "'", with: "'\\''") + "'"]).joined(separator: " ")
+            return (["/usr/bin/mdutil"] + flags + [Self.shellQuoted(targetPath)]).joined(separator: " ")
         }
         return (["/bin/launchctl"] + (kind.launchctlArguments ?? [])).joined(separator: " ")
+    }
+
+    public var terminalRecoveryCommand: String? {
+        guard kind.mdutilFlags != nil, let arguments = try? authorizedArguments() else { return nil }
+        return (["/usr/bin/sudo"] + arguments).map(Self.shellQuoted).joined(separator: " ")
     }
 
     // The selection can become stale while the password prompt is on screen. Validate the
@@ -119,7 +128,9 @@ public struct OperationRequest: Identifiable, Sendable {
             guard let volume, let uuid = volume.uuid.flatMap(UUID.init(uuidString:)) else {
                 throw RequestError("A volume identifier is required to verify the selected disk.")
             }
-            guard volume.path.hasPrefix("/") else { throw RequestError("Invalid mount path.") }
+            guard volume.path.hasPrefix("/"), !volume.path.utf8.contains(0) else {
+                throw RequestError("Invalid mount path.")
+            }
             var script = Self.mountGuard + "\n"
             if kind == .eraseIndex || kind == .rebuildIndex { script += Self.indexingGuard + "\n" }
             script += #"exec /usr/bin/mdutil "$@" "$volume""#
@@ -146,7 +157,7 @@ public struct OperationRequest: Identifiable, Sendable {
         let diagnostic = result.output.split(whereSeparator: \.isNewline).contains { line in
             let message = line.trimmingCharacters(in: .whitespaces).lowercased()
             return ["error", "must be root", "permission denied", "operation not permitted",
-                    "unable to", "failed to", "spotlight server is disabled"].contains(where: message.hasPrefix)
+                    "unable to", "failed to", "could not resolve path", "spotlight server is disabled"].contains(where: message.hasPrefix)
         }
         guard result.status == 0, !diagnostic else { return .failed }
         if let volume {

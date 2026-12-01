@@ -13,11 +13,11 @@ struct CPUView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(symbol: "waveform.path.ecg", title: "CPU activity",
-                       subtitle: "The Spotlight Indexer reading combines the same metadata workers as App Tamer.")
+                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.", showsMascot: true)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),
-                               symbol: "magnifyingglass", tint: .leaf)
+                               symbol: "ladybug", tint: .leaf)
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
                                symbol: "cpu", tint: .blue)
                 }

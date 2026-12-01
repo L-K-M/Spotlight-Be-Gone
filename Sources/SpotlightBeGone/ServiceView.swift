@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ServiceView: View {
     let service: ServiceInfo
+    let unloadBlockedBySIP: Bool
     let request: (OperationKind) -> Void
 
     var body: some View {
@@ -42,7 +43,9 @@ struct ServiceView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("System Integrity Protection · \(service.sip)", systemImage: "lock.shield")
                     .font(.headline)
-                Text("macOS can decline changes to this Apple service, even with administrator approval.")
+                Text(unloadBlockedBySIP
+                     ? "To stop indexing a disk, select it under Volumes and choose Turn off indexing."
+                     : "macOS can decline changes to this Apple service, even with administrator approval.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -85,10 +88,13 @@ struct ServiceView: View {
         case "Running", "Loaded":
             ActionRow(
                 title: "Unload service",
-                detail: "Remove the metadata service from launchd for this session.",
+                detail: unloadBlockedBySIP
+                    ? "System Integrity Protection blocked unloading this service on this Mac."
+                    : "Remove the metadata service from launchd for this session.",
                 button: "Unload…",
                 destructive: true
             ) { request(.unloadService) }
+            .disabled(unloadBlockedBySIP)
         case "Unloaded":
             let blocked = service.override == "Disabled"
             ActionRow(
