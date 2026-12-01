@@ -8,13 +8,6 @@ struct ActivityEntry: Identifiable {
     let outcome: OperationOutcome
     let result: CommandResult
 
-    var terminalRecoveryCommand: String? {
-        guard outcome == .failed,
-              request.volume != nil,
-              result.output.localizedCaseInsensitiveContains("could not resolve path") else { return nil }
-        return request.terminalRecoveryCommand
-    }
-
     var unloadDeniedBySIP: Bool {
         guard request.kind == .unloadService, outcome == .failed else { return false }
         return result.output.localizedCaseInsensitiveContains("operation not permitted while system integrity protection is engaged")
@@ -27,6 +20,8 @@ struct ActivityEntry: Identifiable {
         case .unconfirmed: return "The command finished, but the refreshed state could not confirm the change."
         case .failed where unloadDeniedBySIP:
             return "System Integrity Protection blocked unloading the Spotlight service. To stop indexing a disk, select it under Volumes and choose Turn off indexing."
+        case .failed where request.volume != nil && result.output.localizedCaseInsensitiveContains("could not resolve path"):
+            return "macOS could not access this disk. Check that it is mounted and allow Spotlight Be Gone access to removable storage in System Settings, then retry."
         case .failed: return result.output.isEmpty ? "The command exited with status \(result.status)." : result.output
         case .cancelled: return "The authorization prompt was cancelled."
         }

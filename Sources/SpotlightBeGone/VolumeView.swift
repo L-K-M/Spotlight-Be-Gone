@@ -3,7 +3,20 @@ import SpotlightCore
 
 struct VolumeView: View {
     let volume: Volume
-    let request: (OperationKind) -> Void
+    let request: (OperationKind, IndexSizeReading?) -> Void
+
+    private struct SizeTarget: Hashable {
+        let path: String
+        let uuid: String?
+        let store: StoreState
+    }
+
+    @State private var size: IndexSizeReading?
+    @State private var measuredTarget: SizeTarget?
+    @State private var measurementID = UUID()
+
+    private var target: SizeTarget { SizeTarget(path: volume.path, uuid: volume.uuid, store: volume.store) }
+    private var currentSize: IndexSizeReading? { measuredTarget == target ? size : nil }
 
     private var indexingOff: Bool { [.disabled, .searchDisabled].contains(volume.indexing) }
     private var actualPath: String { spotlightMount(for: volume.path) }
@@ -21,30 +34,31 @@ struct VolumeView: View {
             ActionGroup(title: "Volume controls") {
                 if volume.indexing != .enabled {
                     ActionRow(title: "Turn on indexing", detail: "Allow Spotlight to index and search this disk.", button: "Turn on…") {
-                        request(.startIndexing)
+                        request(.startIndexing, nil)
                     }
                 }
                 if !indexingOff {
                     if volume.indexing != .enabled { Divider() }
                     ActionRow(title: "Turn off indexing", detail: "Stop updating this disk’s file index.", button: "Turn off…") {
-                        request(.stopIndexing)
+                        request(.stopIndexing, nil)
                     }
                 }
                 if volume.indexing != .searchDisabled {
                     Divider()
                     ActionRow(title: "Disable searches", detail: "Also block Spotlight searches on this disk.", button: "Disable…") {
-                        request(.stopSearching)
+                        request(.stopSearching, nil)
                     }
                 }
                 Divider()
                 ActionRow(title: "Remove index", detail: removeHint, button: "Remove…", destructive: true) {
-                    request(.eraseIndex)
+                    request(.eraseIndex, currentSize)
                 }.disabled(!indexingOff || volume.store == .absent)
+                indexSizeRow
                 Divider()
                 ActionRow(title: "Rebuild index", detail: volume.indexing == .enabled
                           ? "Erase and recreate the index. This can increase CPU use."
                           : "Turn indexing on to rebuild the index.", button: "Rebuild…") {
-                    request(.rebuildIndex)
+                    request(.rebuildIndex, nil)
                 }.disabled(volume.indexing != .enabled)
             }
             .disabled(volume.uuid == nil)
@@ -55,13 +69,58 @@ struct VolumeView: View {
             DisclosureGroup("Volume details") {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(volume.indexingDetail)
-                    Text("Index directory   \(URL(fileURLWithPath: actualPath).appendingPathComponent(".Spotlight-V100").path)")
+                    ForEach(spotlightIndexPaths(for: volume.path), id: \.self) { path in
+                        Text("Index directory   \(path)")
+                    }
                     if volume.store == .unknown { Text("The directory could not be checked with current permissions.") }
                     if let uuid = volume.uuid { Text("Volume ID   \(uuid)") }
                 }.font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
         }
+        .task(id: target) { await measureSize(authorized: false) }
+    }
+
+    private var indexSizeRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "internaldrive").foregroundStyle(.secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text("Index size on disk").foregroundStyle(.secondary)
+                    Text(currentSize?.displayText ?? "Measuring…").fontWeight(.semibold).monospacedDigit()
+                }
+                if let currentSize {
+                    Text(currentSize.detail).font(.caption).foregroundStyle(.secondary)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            if currentSize == .needsAccess {
+                Button("Measure as administrator…") { Task { await measureSize(authorized: true) } }
+            } else if currentSize == .privacyRestricted,
+                      let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+                Link("Open Full Disk Access…", destination: settings)
+            }
+            Button { Task { await measureSize(authorized: false) } } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .help("Refresh index size").accessibilityLabel("Refresh index size")
+            .disabled(currentSize == nil)
+        }
+        .font(.callout)
+        .padding(.horizontal, 16).padding(.bottom, 12)
+    }
+
+    @MainActor
+    private func measureSize(authorized: Bool) async {
+        let id = UUID()
+        let selected = target
+        measurementID = id
+        size = nil
+        let result = await IndexSizeProbe.measure(volume, authorized: authorized)
+        guard !Task.isCancelled, measurementID == id else { return }
+        measuredTarget = selected
+        size = result
     }
 
     private var indexingValue: String {

@@ -65,7 +65,10 @@ public struct OperationRequest: Identifiable, Sendable {
     public let kind: OperationKind
     public let volume: Volume?
 
-    public init(_ kind: OperationKind, volume: Volume? = nil) {
+    public let indexSize: IndexSizeReading?
+
+    public init(_ kind: OperationKind, volume: Volume? = nil, indexSize: IndexSizeReading? = nil) {
+        self.indexSize = indexSize
         self.kind = kind
         self.volume = volume
     }
@@ -82,11 +85,6 @@ public struct OperationRequest: Identifiable, Sendable {
             return (["/usr/bin/mdutil"] + flags + [Self.shellQuoted(targetPath)]).joined(separator: " ")
         }
         return (["/bin/launchctl"] + (kind.launchctlArguments ?? [])).joined(separator: " ")
-    }
-
-    public var terminalRecoveryCommand: String? {
-        guard kind.mdutilFlags != nil, let arguments = try? authorizedArguments() else { return nil }
-        return (["/usr/bin/sudo"] + arguments).map(Self.shellQuoted).joined(separator: " ")
     }
 
     // The selection can become stale while the password prompt is on screen. Validate the
@@ -143,6 +141,10 @@ public struct OperationRequest: Identifiable, Sendable {
     public func run() async -> CommandResult {
         do {
             let args = try authorizedArguments()
+            if let volume, volume.path != "/" {
+                return await CommandRunner.authorizeDisk(volume, arguments: args, action: kind.rawValue,
+                                                         tryAsOwner: kind == .stopIndexing || kind == .startIndexing)
+            }
             return await CommandRunner.authorize(args)
         } catch {
             return CommandResult(status: -1, output: error.localizedDescription)
@@ -150,7 +152,7 @@ public struct OperationRequest: Identifiable, Sendable {
     }
 
     public func outcome(for result: CommandResult, snapshot: Snapshot) -> OperationOutcome {
-        if result.status != 0 && result.output.contains("(-128)") {
+        if result.status == -128 || (result.status != 0 && result.output.contains("(-128)")) {
             return .cancelled
         }
         // mdutil sometimes emits an error with exit status zero.

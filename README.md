@@ -21,7 +21,7 @@ The script produces a locally signed app for the build Mac’s architecture. The
 
 ## Volume controls
 
-Choose a disk in the sidebar to see its indexing policy and whether its Spotlight index directory exists. On the startup disk, the app addresses the writable Data volume. The app checks the volume UUID and mount point before running a change. Hidden system mounts and network shares are outside the volume list.
+Choose a disk in the sidebar to see its indexing policy and whether its Spotlight index directory exists. On the startup disk, the app addresses the writable Data volume and checks both the legacy index location and the newer BootVolume store. The app checks the volume UUID and mount point before running a change. Hidden system mounts and network shares are outside the volume list.
 
 | Action | Command | Effect |
 | --- | --- | --- |
@@ -33,7 +33,9 @@ Choose a disk in the sidebar to see its indexing policy and whether its Spotligh
 
 A directory marked **Present** can belong to a disabled volume. **Unknown** means the app could not determine that state. Disabling indexing can reduce search results in Finder and apps that rely on the index.
 
-If macOS reports **could not resolve path**, check that the disk is still mounted. **View recovery steps** in the action log offers a checked command to copy into Terminal. Terminal can request removable-volume access in your login session. After the command finishes, use **Refresh** to see the disk’s current state.
+For a non-startup volume, confirm the action and choose the disk in the macOS file panel. The app remembers that selection for the session. Indexing switches run with your account’s existing access first. If the disk requires an administrator, the app’s secure dialog shows the password or smart-card challenge from the Mac’s installed `sudo`. The bundled askpass helper runs as your login user and sends your response directly to `sudo` through its private pipe. Disk changes use the logged-in administrator account and are verified against the refreshed Spotlight policy. If macOS has denied removable-storage access to the app, review its entry in **System Settings → Privacy & Security → Files & Folders**.
+
+**Remove index** shows the space allocated to the selected disk’s Spotlight index and carries the measurement into the removal confirmation. Use **Refresh index size** to measure again. If macOS restricts a directory, **Measure as administrator** requests permission for that read. For a macOS privacy restriction, **Open Full Disk Access** opens the app’s privacy settings. Refresh the size after changing access. Incomplete scans show their status. The measurement uses disk blocks, so APFS snapshots or shared blocks can affect the space ultimately recovered.
 
 ## System service
 

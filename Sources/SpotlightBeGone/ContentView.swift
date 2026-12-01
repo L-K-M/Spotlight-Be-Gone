@@ -31,7 +31,9 @@ struct ContentView: View {
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
-                                VolumeView(volume: volume) { pending = OperationRequest($0, volume: volume) }
+                                VolumeView(volume: volume) { kind, size in
+                                    pending = OperationRequest(kind, volume: volume, indexSize: size)
+                                }
                                     .disabled(model.running != nil)
                             } else if model.snapshot == nil { loading }
                             else { ContentUnavailableView("Volume disconnected", systemImage: "externaldrive.badge.xmark") }
@@ -45,7 +47,7 @@ struct ContentView: View {
                         Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
                         Text("\(entry.request.kind.rawValue) · \(entry.outcome.rawValue)").lineLimit(2)
                         Spacer()
-                        Button(entry.terminalRecoveryCommand == nil ? "View log" : "View recovery steps") {
+                        Button("View log") {
                             page = .log
                             model.notice = nil
                         }

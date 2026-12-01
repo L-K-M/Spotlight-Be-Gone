@@ -13,7 +13,7 @@ struct PestBadge: View {
             context.translateBy(x: (size.width - 144 * scale) / 2, y: (size.height - 76 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
             drawPatch(in: context)
-            drawBug(in: context)
+            drawCockroach(in: context)
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -43,69 +43,98 @@ struct PestBadge: View {
         }
 
         // Short engraved rules flank the sight, like the wings of a service patch.
-        for (x, y, length) in [(17.0, 33.0, 14.0), (15, 38, 22), (17, 43, 12),
-                               (116, 30, 9), (110, 35, 18), (117, 40, 8)] {
+        for (x, y, length) in [(16.0, 34.0, 10.0), (14, 39, 14), (16, 44, 8),
+                               (115, 46, 9), (110, 50, 15), (113, 54, 8)] {
             stroke([(x, y), (x + length, y - 0.9)], color: ink, width: 1.4, in: context)
         }
     }
 
-    private func drawBug(in context: GraphicsContext) {
-        // Six bent legs and two quivering feelers are printed behind the body.
-        let legs: [[(CGFloat, CGFloat)]] = [
-            [(63, 40), (54, 41), (47, 47), (44, 46)],
-            [(71, 42), (63, 49), (54, 52), (51, 51)],
-            [(82, 40), (89, 46), (96, 45), (98, 43)],
-            [(64, 45), (60, 52), (50, 57), (45, 56)],
-            [(74, 46), (73, 55), (65, 60), (60, 60)],
-            [(82, 45), (87, 53), (95, 52), (98, 49)]
-        ]
-        for leg in legs { stroke(leg, color: ink, width: 2.4, in: context) }
-        stroke([(81, 32), (81, 24), (77, 20)], color: ink, width: 2.3, in: context)
-        stroke([(86, 31), (90, 22), (96, 18)], color: ink, width: 2.3, in: context)
-        ellipse(74.5, 17.5, 4.9, 4, fill: red, width: 1.2, in: context)
-        ellipse(94, 15, 5.3, 4.5, fill: red, width: 1.2, in: context)
+    private func drawCockroach(in context: GraphicsContext) {
+        var bug = context
+        bug.translateBy(x: 72, y: 38)
+        bug.rotate(by: .degrees(-14))
+        let mahogany = Color(red: 0.43, green: 0.16, blue: 0.11)
+        let chestnut = Color(red: 0.69, green: 0.28, blue: 0.14)
+        let copper = Color(red: 0.86, green: 0.46, blue: 0.24)
 
-        // Two swept wings with hand-cut vein lines.
-        let farWing = Path { p in
-            p.move(to: CGPoint(x: 75, y: 37))
-            p.addQuadCurve(to: CGPoint(x: 63, y: 15), control: CGPoint(x: 74, y: 18))
-            p.addQuadCurve(to: CGPoint(x: 61, y: 25), control: CGPoint(x: 54, y: 10))
-            p.addQuadCurve(to: CGPoint(x: 75, y: 37), control: CGPoint(x: 65, y: 32))
+        // Splayed tibiae carry the outward-facing spines of a running cockroach.
+        for side: CGFloat in [-1, 1] {
+            func leg(_ points: [(CGFloat, CGFloat)], _ width: CGFloat) {
+                stroke(points.map { ($0.0, $0.1 * side) }, color: ink, width: width, in: bug)
+            }
+            leg([(12, 5), (19, 11), (27, 13), (30, 16)], 1.8)
+            leg([(4, 6), (4, 15), (-7, 21), (-11, 21)], 2.0)
+            leg([(-8, 6), (-13, 14), (-31, 16.5), (-36, 16.8)], 2.2)
+            for (x, y) in [(25.0, 12.5), (21.5, 11.8), (0.0, 17.1), (-4, 19.4),
+                           (-19, 15), (-24, 15.9), (-28, 16.2)] {
+                leg([(x, y), (x - 0.9, y + 2.8)], 0.9)
+            }
         }
-        printShape(farWing, fill: gold, width: 2.1, in: context)
-        let nearWing = Path { p in
-            p.move(to: CGPoint(x: 74, y: 38))
-            p.addQuadCurve(to: CGPoint(x: 43, y: 19), control: CGPoint(x: 58, y: 13))
-            p.addQuadCurve(to: CGPoint(x: 47, y: 30), control: CGPoint(x: 36, y: 23))
-            p.addQuadCurve(to: CGPoint(x: 74, y: 38), control: CGPoint(x: 57, y: 36))
-        }
-        printShape(nearWing, fill: paper, width: 2.2, in: context)
-        stroke([(46, 23), (55, 26), (69, 35)], color: ink, width: 1.3, in: context)
-        stroke([(55, 26), (54, 22)], color: ink, width: 1, in: context)
 
+        // Two long antennae sweep out from the partly hooded head.
+        func feeler(_ points: [(CGFloat, CGFloat)]) {
+            let path = Path { p in
+                p.move(to: CGPoint(x: points[0].0, y: points[0].1))
+                p.addCurve(to: CGPoint(x: points[3].0, y: points[3].1),
+                           control1: CGPoint(x: points[1].0, y: points[1].1),
+                           control2: CGPoint(x: points[2].0, y: points[2].1))
+            }
+            bug.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+        }
+        feeler([(21, -2), (34, -16), (46, -13), (53, -4)])
+        feeler([(23, 2), (43, -2), (50, 6), (55, 15)])
+        ellipse(13, -5.2, 13, 10.4, fill: mahogany, width: 1.7, in: bug)
+        ellipse(21.4, -4.4, 3.1, 2.3, fill: ink, width: 0, in: bug)
+        ellipse(21.7, 1.5, 3.1, 2.5, fill: ink, width: 0, in: bug)
+        ellipse(23.0, 1.8, 1.0, 0.8, fill: paper, width: 0, in: bug)
+
+        // Broader at the shoulders, the leathery forewings overlap to the rounded tail.
         let abdomen = Path { p in
-            p.move(to: CGPoint(x: 45, y: 39))
-            p.addQuadCurve(to: CGPoint(x: 69, y: 34), control: CGPoint(x: 59, y: 28))
-            p.addQuadCurve(to: CGPoint(x: 72, y: 46), control: CGPoint(x: 77, y: 35))
-            p.addQuadCurve(to: CGPoint(x: 45, y: 39), control: CGPoint(x: 58, y: 57))
+            p.move(to: CGPoint(x: 13, y: -6))
+            p.addQuadCurve(to: CGPoint(x: -14, y: -9), control: CGPoint(x: 1, y: -12))
+            p.addQuadCurve(to: CGPoint(x: -33, y: -2), control: CGPoint(x: -27, y: -7))
+            p.addQuadCurve(to: CGPoint(x: -32, y: 4), control: CGPoint(x: -36, y: 1))
+            p.addQuadCurve(to: CGPoint(x: -7, y: 10), control: CGPoint(x: -23, y: 10))
+            p.addQuadCurve(to: CGPoint(x: 13, y: 6), control: CGPoint(x: 7, y: 12))
+            p.closeSubpath()
         }
-        printShape(abdomen, fill: gold, width: 2.1, in: context)
-        var stripes = context
-        stripes.clip(to: abdomen)
-        for x: CGFloat in [53, 63] {
-            stroke([(x + 4, 32), (x, 41), (x, 50)], color: ink, width: 4.0, in: stripes)
+        printShape(abdomen, fill: mahogany, width: 1.9, in: bug)
+        let upperWing = Path { p in
+            p.move(to: CGPoint(x: 11, y: -6))
+            p.addQuadCurve(to: CGPoint(x: -14, y: -8.4), control: CGPoint(x: 1, y: -11.5))
+            p.addQuadCurve(to: CGPoint(x: -32, y: -0.5), control: CGPoint(x: -27, y: -6))
+            p.addQuadCurve(to: CGPoint(x: -16, y: 1.1), control: CGPoint(x: -28, y: 1.7))
+            p.addQuadCurve(to: CGPoint(x: 10, y: 3), control: CGPoint(x: 1, y: -0.3))
+            p.closeSubpath()
         }
-        ellipse(68, 33, 15, 16, fill: ink, width: 1, in: context)
-        ellipse(77, 29, 18, 18, fill: gold, width: 2.2, in: context)
+        printShape(upperWing, fill: chestnut, width: 1.1, in: bug)
+        let nearWing = Path { p in
+            p.move(to: CGPoint(x: 12, y: -0.6))
+            p.addQuadCurve(to: CGPoint(x: -14, y: 1.6), control: CGPoint(x: 1, y: -1.6))
+            p.addQuadCurve(to: CGPoint(x: -32, y: 3.7), control: CGPoint(x: -26, y: 3.4))
+            p.addQuadCurve(to: CGPoint(x: -10, y: 9.2), control: CGPoint(x: -24, y: 9.3))
+            p.addQuadCurve(to: CGPoint(x: 11, y: 6.7), control: CGPoint(x: 4, y: 10.7))
+            p.closeSubpath()
+        }
+        printShape(nearWing, fill: chestnut, width: 1.2, in: bug)
+        stroke([(4, -5.8), (-9, -6.0), (-22, -3.9)], color: copper, width: 1.5, in: bug)
+        stroke([(5, -3.7), (-11, -2.5), (-24, -0.5)], color: mahogany, width: 0.75, in: bug)
+        stroke([(5, 4.1), (-10, 4.2), (-23, 5.6)], color: copper, width: 1.2, in: bug)
+        stroke([(3, 6.1), (-9, 7.0), (-17, 7.0)], color: mahogany, width: 0.8, in: bug)
 
-        // Slanted brows and forward-looking pupils give the pest its expression.
-        ellipse(83, 28.5, 8, 10.5, fill: paper, width: 1.5, in: context)
-        ellipse(90, 29.5, 7.2, 9, fill: paper, width: 1.5, in: context)
-        ellipse(87.1, 32.8, 2.8, 4.1, fill: ink, width: 0, in: context)
-        ellipse(93.8, 32.5, 2.6, 3.8, fill: ink, width: 0, in: context)
-        stroke([(82, 28), (89.7, 31.5)], color: ink, width: 2.3, in: context)
-        stroke([(91, 31.2), (97, 27.8)], color: ink, width: 2.2, in: context)
-        stroke([(85.5, 42.2), (89, 40.7), (92, 41.4)], color: ink, width: 1.5, in: context)
+        // The rounded pronotum sits over both wing roots and much of the head.
+        let shield = Path { p in
+            p.move(to: CGPoint(x: 5.4, y: -8.1))
+            p.addQuadCurve(to: CGPoint(x: 16, y: -7.1), control: CGPoint(x: 11, y: -10.3))
+            p.addQuadCurve(to: CGPoint(x: 19.1, y: 3), control: CGPoint(x: 21, y: -4))
+            p.addQuadCurve(to: CGPoint(x: 9, y: 8.8), control: CGPoint(x: 17, y: 8.8))
+            p.addQuadCurve(to: CGPoint(x: 6.7, y: 5.8), control: CGPoint(x: 7, y: 9))
+            p.addQuadCurve(to: CGPoint(x: 5.4, y: -8.1), control: CGPoint(x: 9, y: -1))
+            p.closeSubpath()
+        }
+        printShape(shield, fill: copper, width: 1.7, in: bug)
+        ellipse(8.4, -5.9, 8.8, 11.7, fill: mahogany, width: 0, in: bug)
+        stroke([(12, -5.1), (15, -4), (16.1, -2.4)], color: chestnut, width: 1.1, in: bug)
     }
 
     private func polygon(_ points: [(CGFloat, CGFloat)]) -> Path {

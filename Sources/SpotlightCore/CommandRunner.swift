@@ -5,6 +5,14 @@ public struct CommandResult: Sendable {
     public let status: Int32
     public let output: String
 
+    var requiresRoot: Bool {
+        output.split(whereSeparator: \.isNewline).contains { line in
+            let diagnostic = line.trimmingCharacters(in: .whitespaces).lowercased()
+            return diagnostic.hasPrefix("must be root") ||
+                (diagnostic.hasPrefix("error:") && diagnostic.contains("try as root"))
+        }
+    }
+
     public init(status: Int32, output: String) {
         self.status = status
         self.output = output
@@ -38,7 +46,51 @@ public enum CommandRunner {
         return await execute("/usr/bin/osascript", ["-e", script, "--"] + arguments, timeout: nil)
     }
 
-    private static func execute(_ executable: String, _ arguments: [String], timeout: TimeInterval?) async -> CommandResult {
+    static func authorizeIndexSize(_ volume: Volume) async -> CommandResult {
+        do {
+            let arguments = try IndexSizeProbe.guardedArguments(for: volume)
+            return await authorizeDisk(volume, arguments: arguments, action: "Measure index size")
+        } catch {
+            return CommandResult(status: -1, output: error.localizedDescription)
+        }
+    }
+
+    // Launch sudo as a direct child of the app, in the logged-in user's session.
+    // Only our fixed operation/measurement plans reach here. sudo communicates with
+    // its askpass process through a private pipe, separate from our command output.
+    static func authorizeDisk(_ volume: Volume, arguments: [String], action: String,
+                              tryAsOwner: Bool = false) async -> CommandResult {
+        let bundle = Bundle.main.bundleURL
+        let helper = bundle.appendingPathComponent("Contents/Helpers/SpotlightAuthorization")
+        guard bundle.pathExtension == "app", FileManager.default.isExecutableFile(atPath: helper.path) else {
+            return CommandResult(status: -1, output: "Open the packaged Spotlight Be Gone app to authorize disk operations.")
+        }
+        do {
+            let selected = volume.path == "/" ? nil : try await VolumeAccess.choose(volume)
+            let scoped = selected?.startAccessingSecurityScopedResource() == true
+            defer { if scoped { selected?.stopAccessingSecurityScopedResource() } }
+            // mdutil permits the owner of some volumes to toggle indexing directly.
+            // Retry only this idempotent operation and only on an explicit root requirement.
+            if tryAsOwner, let executable = arguments.first {
+                let result = await execute(executable, Array(arguments.dropFirst()), timeout: nil)
+                if !result.requiresRoot { return result }
+            }
+            let env = ["SUDO_ASKPASS": helper.path, "SB_APP_PID": String(getpid()),
+                       "SB_AUTH_REASON": "\(action) on \(volume.name)"]
+            let result = await execute("/usr/bin/sudo", ["-A", "--"] + arguments, timeout: nil, extraEnvironment: env)
+            if result.status != 0 && result.output.contains("no password was provided") {
+                return CommandResult(status: -128, output: "Administrator authentication was not completed.")
+            }
+            return result
+        } catch is CancellationError {
+            return CommandResult(status: -128, output: "Disk selection was cancelled.")
+        } catch {
+            return CommandResult(status: -1, output: error.localizedDescription)
+        }
+    }
+
+    private static func execute(_ executable: String, _ arguments: [String], timeout: TimeInterval?,
+                                extraEnvironment: [String: String] = [:]) async -> CommandResult {
         await withCheckedContinuation { continuation in
             let delivery = CommandDelivery(continuation)
             if let timeout {
@@ -52,6 +104,7 @@ public enum CommandRunner {
                 process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = arguments
                 process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "C", "LANG": "C"]
+                    .merging(extraEnvironment) { _, requested in requested }
                 process.standardOutput = pipe
                 process.standardError = pipe
                 process.standardInput = FileHandle.nullDevice
@@ -106,6 +159,11 @@ private final class CommandDelivery: @unchecked Sendable {
     }
 
     private func stopRead(_ process: Process) {
-        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        guard process.isRunning else { return }
+        let pid = process.processIdentifier
+        // Foundation gives the probe its own process group. Stop the disk walk too
+        // when the timed-out child is the shell that launched du.
+        guard pid > 1 else { return }
+        kill(getpgid(pid) == pid ? -pid : pid, SIGKILL)
     }
 }

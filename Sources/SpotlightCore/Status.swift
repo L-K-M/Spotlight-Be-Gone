@@ -1,6 +1,15 @@
 import Darwin
 import Foundation
 
+func spotlightIndexRelativePaths(for path: String) -> [String] {
+    path == "/" ? [".Spotlight-V100", "private/var/db/Spotlight-V100/BootVolume"] : [".Spotlight-V100"]
+}
+
+public func spotlightIndexPaths(for path: String) -> [String] {
+    let mount = URL(fileURLWithPath: spotlightMount(for: path), isDirectory: true)
+    return spotlightIndexRelativePaths(for: path).map { mount.appendingPathComponent($0).path }
+}
+
 public enum IndexingState: String, Sendable {
     case enabled = "Enabled"
     case disabled = "Disabled"
@@ -191,11 +200,28 @@ public enum StatusProbe {
     static func storeState(volumePath: String) async -> StoreState {
         let path = spotlightMount(for: volumePath)
         guard let identity = mountedFileSystems()[path] else { return .unknown }
-        let child = path + "/.Spotlight-V100"
-        // BSD stat defaults to lstat, so a symlink cannot stand in for a store.
-        let result = await CommandRunner.read("/usr/bin/stat", ["-f", "%HT %d", child], timeout: 3)
+        let candidates = spotlightIndexRelativePaths(for: volumePath)
+        let primary = URL(fileURLWithPath: path).appendingPathComponent(candidates[0]).path
+        let result = await CommandRunner.read("/usr/bin/stat", ["-f", "%HT %d", primary], timeout: 3)
+        let primaryState = storeState(from: result, child: primary, device: identity.device)
         guard mountedFileSystems()[path] == identity else { return .unknown }
-        return storeState(from: result, child: child, device: identity.device)
+        guard primaryState == .absent, let fallback = candidates.dropFirst().first else { return primaryState }
+
+        // Walk the alternate startup store component by component. A symlink, different
+        // filesystem, missing search permission or timeout leaves this observation unknown.
+        let script = IndexSizeProbe.inspectCandidate + "\n" + #"""
+        scan_root=$1
+        scan_device=$2
+        inspect_candidate "$3" metadata
+        """#
+        let observation = await CommandRunner.read("/bin/sh", ["-c", script, "SpotlightBeGone", path,
+                                                              String(identity.device), fallback], timeout: 3)
+        guard mountedFileSystems()[path] == identity, observation.status == 0 else { return .unknown }
+        if observation.output == "absent" { return .absent }
+        let prefix = "Directory:\(identity.device):"
+        guard observation.output.hasPrefix(prefix),
+              UInt64(observation.output.dropFirst(prefix.count)) != nil else { return .unknown }
+        return .present
     }
 
     static func storeState(from result: CommandResult, child: String, device: Int32) -> StoreState {

@@ -24,38 +24,74 @@ func stroke(_ points: [CGPoint], width: CGFloat, color: NSColor) {
     path.stroke()
 }
 
-func drawBeetle() {
+// This compact cut uses broader strokes than the field patch so the legs and
+// long feelers remain distinct inside the Finder and Dock magnifying glass.
+func drawCockroach() {
+    let mahogany = NSColor(srgbRed: 0.39, green: 0.14, blue: 0.09, alpha: 1)
+    let chestnut = NSColor(srgbRed: 0.68, green: 0.26, blue: 0.13, alpha: 1)
+    let copper = NSColor(srgbRed: 0.88, green: 0.45, blue: 0.23, alpha: 1)
+    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+    func printShape(_ path: NSBezierPath, _ fill: NSColor, _ outline: CGFloat) {
+        fill.setFill()
+        path.fill()
+        ink.setStroke()
+        path.lineWidth = outline
+        path.lineJoinStyle = .round
+        path.stroke()
+    }
+    for side: CGFloat in [-1, 1] {
+        func leg(_ points: [(CGFloat, CGFloat)], _ width: CGFloat) {
+            stroke(points.map { point($0.0, side * $0.1) }, width: width, color: ink)
+        }
+        leg([(10, 5), (17, 12), (25, 14), (28, 17)], 2.4)
+        leg([(3, 6), (2, 16), (-9, 22), (-12, 22)], 2.6)
+        leg([(-8, 6), (-13, 15), (-29, 18), (-34, 21)], 2.8)
+        for (x, y) in [(22.0, 13.2), (-3.0, 18.6), (-18.0, 15.9), (-24.0, 17.0)] {
+            leg([(x, y), (x - 1.5, y + 3)], 1.1)
+        }
+    }
+
+    let antennae = NSBezierPath()
+    antennae.move(to: point(19, -2))
+    antennae.curve(to: point(52, -6), controlPoint1: point(32, -20), controlPoint2: point(48, -14))
+    antennae.move(to: point(20, 2))
+    antennae.curve(to: point(53, 18), controlPoint1: point(38, -1), controlPoint2: point(51, 8))
+    antennae.lineWidth = 1.7
+    antennae.lineCapStyle = .round
+    ink.setStroke()
+    antennae.stroke()
+
+    let head = NSBezierPath(ovalIn: CGRect(x: 11.5, y: -5.9, width: 14, height: 11.8))
+    printShape(head, mahogany, 1.8)
     ink.setFill()
-    // Mirror three separate jointed legs and two short antennae around the wing seam.
-    for side: CGFloat in [-1, 1] {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: side * x, y: y) }
-        stroke([point(58, 45), point(109, 66), point(135, 97)], width: 19, color: ink)
-        stroke([point(68, 3), point(124, 5), point(145, 20)], width: 19, color: ink)
-        stroke([point(62, -43), point(108, -63), point(132, -106)], width: 19, color: ink)
-        stroke([point(18, 95), point(37, 130), point(53, 141)], width: 13, color: ink)
-    }
+    NSBezierPath(ovalIn: CGRect(x: 20.3, y: 1.7, width: 3.6, height: 2.7)).fill()
 
-    NSBezierPath(ovalIn: CGRect(x: -38, y: 65, width: 76, height: 54)).fill()
-    let thorax = NSBezierPath()
-    thorax.move(to: CGPoint(x: -65, y: 53))
-    thorax.curve(to: CGPoint(x: 0, y: 92), controlPoint1: CGPoint(x: -59, y: 85), controlPoint2: CGPoint(x: -39, y: 92))
-    thorax.curve(to: CGPoint(x: 65, y: 53), controlPoint1: CGPoint(x: 39, y: 92), controlPoint2: CGPoint(x: 59, y: 85))
-    thorax.close()
-    thorax.fill()
+    let back = NSBezierPath()
+    back.move(to: point(12, -7.5))
+    back.curve(to: point(-30, -4.5), controlPoint1: point(4, -14), controlPoint2: point(-21, -11))
+    back.curve(to: point(-31.3, 4.6), controlPoint1: point(-36, -0.8), controlPoint2: point(-35, 2.2))
+    back.curve(to: point(11, 8.2), controlPoint1: point(-19, 12), controlPoint2: point(4, 12.3))
+    back.close()
+    printShape(back, chestnut, 2.4)
 
-    // Each wing cover has a rounded shoulder and a tapered tip, divided by a paper seam.
-    for side: CGFloat in [-1, 1] {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: side * x, y: y) }
-        let wing = NSBezierPath()
-        wing.move(to: point(6, 44))
-        wing.curve(to: point(72, 42), controlPoint1: point(30, 48), controlPoint2: point(59, 48))
-        wing.curve(to: point(77, -57), controlPoint1: point(92, 13), controlPoint2: point(89, -25))
-        wing.curve(to: point(5, -122), controlPoint1: point(62, -96), controlPoint2: point(34, -117))
-        wing.close()
-        ink.setFill()
-        wing.fill()
-        stroke([point(50, 19), point(54, 2), point(53, -12)], width: 10, color: marigold)
-    }
+    let lowerWing = NSBezierPath()
+    lowerWing.move(to: point(10, -1.4))
+    lowerWing.curve(to: point(-31.1, 3.4), controlPoint1: point(-6, -2), controlPoint2: point(-19, 3.2))
+    lowerWing.curve(to: point(11, 8.2), controlPoint1: point(-21, 11.8), controlPoint2: point(2, 12.5))
+    lowerWing.close()
+    printShape(lowerWing, mahogany, 1.3)
+    stroke([point(3.8, -6.6), point(-8, -6.6), point(-21, -3.8)], width: 1.6, color: copper)
+    stroke([point(4.1, 4.2), point(-7.5, 4.8), point(-20, 6)], width: 1.4, color: copper)
+
+    let shield = NSBezierPath()
+    shield.move(to: point(5.1, -8.8))
+    shield.curve(to: point(18.4, -3.9), controlPoint1: point(11, -12), controlPoint2: point(17, -8.7))
+    shield.curve(to: point(9.1, 9.2), controlPoint1: point(23.3, 3.2), controlPoint2: point(16, 10))
+    shield.curve(to: point(5.1, -8.8), controlPoint1: point(8, 1), controlPoint2: point(7.2, -4))
+    shield.close()
+    printShape(shield, copper, 1.9)
+    mahogany.setFill()
+    NSBezierPath(ovalIn: CGRect(x: 8.8, y: -6.8, width: 8.4, height: 12.8)).fill()
 }
 
 func render(pixels: Int) -> Data {
@@ -81,20 +117,20 @@ func render(pixels: Int) -> Data {
     marigold.setFill()
     plate.fill()
 
-    let handle = [CGPoint(x: 590, y: 438), CGPoint(x: 750, y: 278)]
+    let handle = [CGPoint(x: 631, y: 409), CGPoint(x: 783, y: 257)]
     stroke(handle, width: 104, color: ink)
-    stroke([CGPoint(x: 649, y: 379), CGPoint(x: 750, y: 278)], width: 57, color: scarlet)
-    let lens = NSBezierPath(ovalIn: CGRect(x: 210, y: 306, width: 514, height: 514))
+    stroke([CGPoint(x: 673, y: 367), CGPoint(x: 783, y: 257)], width: 57, color: scarlet)
+    let lens = NSBezierPath(ovalIn: CGRect(x: 191, y: 289, width: 566, height: 566))
     ink.setFill()
     lens.fill()
     paper.setFill()
-    NSBezierPath(ovalIn: CGRect(x: 243, y: 339, width: 448, height: 448)).fill()
+    NSBezierPath(ovalIn: CGRect(x: 224, y: 322, width: 500, height: 500)).fill()
 
     context.cgContext.saveGState()
-    context.cgContext.translateBy(x: 467, y: 555)
-    context.cgContext.rotate(by: -9 * .pi / 180)
-    context.cgContext.scaleBy(x: 1.14, y: 1.14)
-    drawBeetle()
+    context.cgContext.translateBy(x: 439, y: 554)
+    context.cgContext.rotate(by: 31 * .pi / 180)
+    context.cgContext.scaleBy(x: 4.98, y: -4.98)
+    drawCockroach()
     context.cgContext.restoreGState()
     context.flushGraphics()
     return bitmap.representation(using: .png, properties: [:])!

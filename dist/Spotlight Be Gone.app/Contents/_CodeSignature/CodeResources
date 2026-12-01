@@ -6,16 +6,25 @@
 	<dict>
 		<key>Resources/AppIcon.icns</key>
 		<data>
-		syZt9XprF8gdxGXLwjfMrDiZdwI=
+		IpuU/co9iHwoSQrzyILjY/CJ8gI=
 		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>Helpers/SpotlightAuthorization</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			wNgB1NdsWvJwJyfPcfyOodqCevI=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"c0d801d4d76c5af2702727cf71fc8ea1da827af2"</string>
+		</dict>
 		<key>Resources/AppIcon.icns</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			vW06QxLdsAHG+cKHh7SxmkzfZxNekF9fgb43/OXy+es=
+			dtHToUz9T4Hq1HZ7nT5HYQJi7sJT/tzDoaKiuT4avBo=
 			</data>
 		</dict>
 	</dict>

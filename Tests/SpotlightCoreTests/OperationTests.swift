@@ -35,31 +35,28 @@ final class OperationTests: XCTestCase {
         }
     }
 
-    func testTerminalRecoveryCommandPreservesGuardScriptAndVolumeArguments() async throws {
-        let volume = disk(path: "/Volumes/Léa's \"$disk\"\n$(printf unexpected); * ! \\")
-        for kind in [OperationKind.startIndexing, .stopIndexing, .stopSearching, .eraseIndex, .rebuildIndex] {
-            let request = OperationRequest(kind, volume: volume)
-            let command = try XCTUnwrap(request.terminalRecoveryCommand)
-            let expected = ["/usr/bin/sudo"] + (try request.authorizedArguments())
-            // Parse the pasted text as arguments to the shell built-in set. This never invokes sudo.
-            let inspect = "set -- " + command + "\n" + #"printf '%s\0' "$@""#
-            for shell in ["/bin/sh", "/bin/zsh"] {
-                let parsed = await CommandRunner.read(shell, ["-f", "-c", inspect])
-                XCTAssertEqual(parsed.status, 0)
-                XCTAssertEqual(parsed.output, expected.joined(separator: "\0") + "\0", "\(kind) in \(shell)")
-            }
+    func testExternalVolumeSelectionAcceptsOnlyTheSelectedMount() {
+        let target = "/Volumes/Léa’s backup"
+        XCTAssertTrue(VolumeAccess.matches(URL(fileURLWithPath: target), path: target))
+        XCTAssertTrue(VolumeAccess.matches(URL(fileURLWithPath: "/System/Volumes/Data" + target), path: target))
+        XCTAssertFalse(VolumeAccess.matches(URL(fileURLWithPath: target + "/Nested"), path: target))
+        XCTAssertFalse(VolumeAccess.matches(URL(fileURLWithPath: target + "-2"), path: target))
+    }
+
+    func testRootRequirementIncludesMdutilErrorsWithSuccessfulExit() {
+        XCTAssertTrue(CommandResult(status: 0, output: "/Volumes/Backup:\n Error: unable to perform operation.  Try as root.  (-1)").requiresRoot)
+        XCTAssertTrue(CommandResult(status: 1, output: "Must be root to run this command").requiresRoot)
+        for message in ["Indexing disabled.", "Error: could not resolve path.", "The volume at this path has changed.", "/Volumes/Try as root:"] {
+            XCTAssertFalse(CommandResult(status: 1, output: message).requiresRoot)
         }
     }
 
-    func testServiceActionsAndInvalidVolumesHaveNoTerminalRecoveryCommand() {
-        for kind in [OperationKind.loadService, .unloadService, .enableService, .disableService] {
-            XCTAssertNil(OperationRequest(kind).terminalRecoveryCommand)
-            XCTAssertNil(OperationRequest(kind, volume: disk()).terminalRecoveryCommand)
-        }
-        XCTAssertNil(OperationRequest(.eraseIndex).terminalRecoveryCommand)
-        for path in ["", "../relative", "/Volumes/truncated\0path"] {
-            XCTAssertNil(OperationRequest(.stopIndexing, volume: disk(path: path)).terminalRecoveryCommand)
-        }
+    func testCancelledDiskAccessAndConfirmationSize() {
+        let size = IndexSizeReading.measured(bytes: 8192, at: Date())
+        let request = OperationRequest(.eraseIndex, volume: disk(), indexSize: size)
+        XCTAssertEqual(request.indexSize?.bytes, 8192)
+        let cancel = CommandResult(status: -128, output: "Disk selection was cancelled.")
+        XCTAssertEqual(request.outcome(for: cancel, snapshot: snapshot()), .cancelled)
     }
 
     func testInvalidTargetCannotProduceAnAuthorizedCommand() {
@@ -67,7 +64,6 @@ final class OperationTests: XCTestCase {
             let volume = Volume(path: "/Volumes/Example", name: "Example", uuid: id,
                                 indexing: .disabled, indexingDetail: "", store: .present)
             XCTAssertThrowsError(try OperationRequest(.eraseIndex, volume: volume).authorizedArguments())
-            XCTAssertNil(OperationRequest(.eraseIndex, volume: volume).terminalRecoveryCommand)
         }
         XCTAssertThrowsError(try OperationRequest(.eraseIndex).authorizedArguments())
         XCTAssertThrowsError(try OperationRequest(.eraseIndex, volume: disk(path: "../Test")).authorizedArguments())

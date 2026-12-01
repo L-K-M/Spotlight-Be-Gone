@@ -35,11 +35,20 @@ struct ConfirmView: View {
             Text(request.kind.explanation).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(request.targetName).font(.headline)
+                if request.kind == .eraseIndex {
+                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Measurement pending"))
+                        .font(.callout.weight(.medium))
+                    if case .measured = request.indexSize {
+                        Text(request.indexSize?.detail ?? "").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Text(request.preview).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-            Text("macOS handles administrator authorization.").font(.caption).foregroundStyle(.secondary)
+            Text(request.volume.map { $0.path != "/" } == true
+                 ? "Choose the disk in the macOS access panel. If authentication is required, Spotlight Be Gone will show sudo’s password or smart-card prompt."
+                 : "macOS handles administrator authorization.").font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
@@ -72,9 +81,6 @@ struct LogView: View {
                     }
                     Text("\(entry.request.kind.rawValue) · \(entry.request.targetName)").font(.headline)
                     Text(entry.explanation).font(.callout).textSelection(.enabled)
-                    if let command = entry.terminalRecoveryCommand {
-                        TerminalRecoveryView(command: command)
-                    }
                     DisclosureGroup("Command details") {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(entry.request.preview)
@@ -86,44 +92,5 @@ struct LogView: View {
                 }.padding(16).background(Color.cardFill, in: RoundedRectangle(cornerRadius: 12))
             }
         }
-    }
-}
-
-private struct TerminalRecoveryView: View {
-    let command: String
-    @State private var copyFeedback: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Retry in Terminal", systemImage: "terminal").font(.headline)
-            Text("Check that the disk is mounted in Finder. To retry this action, copy the command, paste it in Terminal, and press Return. The command checks the disk’s identity first.")
-            Text("For a removable disk, allow Terminal access if macOS asks. When the command finishes, click Refresh in Spotlight Be Gone to check the disk’s status.")
-            Link("Manage removable-storage access in macOS",
-                 destination: URL(string: "https://support.apple.com/guide/mac-help/mchl6f613f75/mac")!)
-                .font(.caption)
-            HStack {
-                Button("Copy Terminal command") {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    let copied = pasteboard.setString(command, forType: .string)
-                    copyFeedback = copied ? "Copied" : "Copy failed. Select the command below to copy it."
-                }
-                if let copyFeedback {
-                    Text(copyFeedback).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            DisclosureGroup("Show Terminal command") {
-                Text(verbatim: command)
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 5)
-            }.font(.caption)
-        }
-        .font(.callout)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
     }
 }

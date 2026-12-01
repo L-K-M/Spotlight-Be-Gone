@@ -120,11 +120,16 @@ final class StatusTests: XCTestCase {
     }
 
     func testSlowReadReturnsByItsDeadline() async {
-        // Ignore TERM to exercise expiry independently of a cooperative child.
+        // The descendant would leave a marker if only the wrapper shell stopped.
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: marker) }
+        let script = #"trap '' TERM; (sleep 0.4; touch "$1") & wait"#
         let started = ContinuousClock.now
-        let result = await CommandRunner.read("/bin/sh", ["-c", "trap '' TERM; exec /bin/sleep 4"], timeout: 0.1)
+        let result = await CommandRunner.read("/bin/sh", ["-c", script, "test", marker.path], timeout: 0.1)
         XCTAssertLessThan(started.duration(to: .now), .seconds(2))
         XCTAssertNotEqual(result.status, 0)
         XCTAssertTrue(result.output.contains("timed out"))
+        try? await Task.sleep(for: .milliseconds(450))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
 }
