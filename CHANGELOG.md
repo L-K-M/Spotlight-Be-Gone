@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The window no longer re-renders every page on each 3-second CPU sample; only
+  the CPU page observes the samples.
+- The footer no longer flashes a spinner and disables **Refresh** during the
+  background status check every 15 seconds. Progress shows for a refresh you
+  start, and a refresh requested while a background check runs reads the
+  system again once it finishes.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume

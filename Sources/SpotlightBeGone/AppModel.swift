@@ -32,6 +32,10 @@ struct ActivityEntry: Identifiable {
 final class AppModel: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var refreshing = false
+    /// True only while a refresh the user asked for is pending or running. The
+    /// periodic background refresh stays quiet so the footer does not flicker.
+    @Published private(set) var showsRefreshProgress = false
+    private var refreshRequestedDuringRefresh = false
     @Published private(set) var running: OperationRequest?
     @Published private(set) var entries: [ActivityEntry] = []
     @Published var notice: ActivityEntry?
@@ -44,11 +48,29 @@ final class AppModel: ObservableObject {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
-    func refresh() async {
-        guard !refreshing, running == nil, !ruleBusy else { return }
+    enum RefreshTrigger { case automatic, user }
+
+    func refresh(_ trigger: RefreshTrigger = .automatic) async {
+        guard running == nil, !ruleBusy else { return }
+        if refreshing {
+            // A background refresh may have read the system before the user asked.
+            // Read once more when it finishes, and show progress until then.
+            if trigger == .user {
+                showsRefreshProgress = true
+                refreshRequestedDuringRefresh = true
+            }
+            return
+        }
         refreshing = true
-        defer { refreshing = false }
-        await refreshState()
+        showsRefreshProgress = trigger == .user
+        defer {
+            refreshing = false
+            showsRefreshProgress = false
+        }
+        repeat {
+            refreshRequestedDuringRefresh = false
+            await refreshState()
+        } while refreshRequestedDuringRefresh
     }
 
     private func refreshState() async {

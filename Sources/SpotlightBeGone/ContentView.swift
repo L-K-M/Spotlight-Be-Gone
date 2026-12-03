@@ -23,7 +23,9 @@ private enum PendingChange: Identifiable {
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var model = AppModel()
-    @StateObject private var cpu = CPUMonitor()
+    // Own the monitor without observing it. Only CPUView reads the samples; a
+    // @StateObject here would re-render the whole window on every sample.
+    @State private var cpu = CPUMonitor()
     @State private var page: Page = .cpu
     @State private var pending: PendingChange?
 
@@ -225,7 +227,7 @@ struct ContentView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            if model.refreshing || model.running != nil || model.ruleBusy {
+            if model.showsRefreshProgress || model.snapshot == nil || model.running != nil || model.ruleBusy {
                 ProgressView().controlSize(.mini)
             } else {
                 Image(systemName: "clock").foregroundStyle(.secondary)
@@ -235,8 +237,8 @@ struct ContentView: View {
             else if let snapshot = model.snapshot { Text("Status checked \(snapshot.date.formatted(date: .omitted, time: .standard))") }
             else { Text("Reading system status…") }
             Spacer()
-            Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
+            Button { Task { await model.refresh(.user) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .keyboardShortcut("r").disabled(model.showsRefreshProgress || model.running != nil || model.ruleBusy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
     }
 }
