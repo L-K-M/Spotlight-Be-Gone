@@ -35,8 +35,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var refreshing = false
     @Published private(set) var running: OperationRequest?
-    @Published private(set) var entries: [ActivityEntry] =
-        ActivityLogStore.load(ActivityEntry.self, from: ActivityLogStore.defaultURL)
+    @Published private(set) var entries: [ActivityEntry]
     @Published var notice: ActivityEntry?
     @Published private(set) var rules: [RememberedDrive] = []
     @Published private(set) var ruleBusy = false
@@ -45,6 +44,13 @@ final class AppModel: ObservableObject {
     // A confirmed action waits for a refresh that is already reading the system, so
     // the refresh cannot publish a pre-action snapshot over the action's own result.
     private var refreshInFlight: Task<Void, Never>?
+    private let logURL: URL
+
+    /// Tests pass a temporary file so they never read or write the real action log.
+    init(logURL: URL = ActivityLogStore.defaultURL) {
+        self.logURL = logURL
+        entries = ActivityLogStore.load(ActivityEntry.self, from: logURL)
+    }
 
     var unloadBlockedBySIP: Bool {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
@@ -60,6 +66,8 @@ final class AppModel: ObservableObject {
         refreshing = false
     }
 
+    // Callers claim `running` or `ruleBusy` first. That keeps a new refresh from
+    // starting between the end of this wait and the change itself.
     private func waitForRefresh() async {
         if let pending = refreshInFlight { await pending.value }
     }
@@ -91,10 +99,10 @@ final class AppModel: ObservableObject {
     }
 
     private func changeRule(_ change: () async throws -> Void) async {
-        await waitForRefresh()
         guard running == nil, !ruleBusy else { return }
         ruleBusy = true
         defer { ruleBusy = false }
+        await waitForRefresh()
         ruleActionError = nil
         do { try await change() }
         catch { recordRuleError(error, context: "Could not update the saved rule.") }
@@ -102,11 +110,11 @@ final class AppModel: ObservableObject {
     }
 
     func apply(_ request: OperationRequest, remember: Bool) async {
-        await waitForRefresh()
         guard running == nil, !ruleBusy else { return }
         if request.kind == .unloadService && unloadBlockedBySIP { return }
         running = request
         defer { running = nil }
+        await waitForRefresh()
         ruleActionError = nil
         // Read the authoritative job file again: another app instance may have
         // enrolled the disk since this window's last refresh.
@@ -133,7 +141,7 @@ final class AppModel: ObservableObject {
         let entry = ActivityEntry(request: request, outcome: outcome, result: result)
         entries.insert(entry, at: 0)
         // The in-memory log still covers this session if the file cannot be written.
-        try? ActivityLogStore.save(entries, to: ActivityLogStore.defaultURL)
+        try? ActivityLogStore.save(entries, to: logURL)
         notice = entry
         if remember, request.kind == .stopIndexing, outcome == .verified, let volume = request.volume {
             do { try await IndexingRules.remember(volume) }

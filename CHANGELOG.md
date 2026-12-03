@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The confirmation button no longer dims for a moment every 15 seconds while
+  the background status check runs. A change confirmed during the check
+  starts as soon as it finishes.
 - The result banner steps aside after eight seconds once a change was verified,
   requested or cancelled; a failed or unconfirmed change stays until dismissed.
   Opening the action log from the sidebar also clears the banner.
