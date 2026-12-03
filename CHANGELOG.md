@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CPU chart's time axis counts back from the newest sample ("60 s ago",
   "30 s ago", "Now"). Its minute:second labels read like clock times, and the
   newest label was clipped.
+- **Remembered drives** keeps listing the healthy rules when one saved rule is
+  unreadable or has an unexpected format. The problem is shown on that rule,
+  which can still be forgotten. Earlier, one such file hid every rule.
 
 ### Added
 
