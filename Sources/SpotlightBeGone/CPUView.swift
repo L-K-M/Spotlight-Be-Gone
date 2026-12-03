@@ -57,9 +57,17 @@ struct CPUView: View {
                 .chartXScale(domain: start...newest.date)
                 .chartYScale(domain: 0...ceiling)
                 .chartXAxis {
+                    // Minute:second labels read like clock times ("17:41" at 18:17:41), so
+                    // count back from the newest sample instead. Anchor the outer labels
+                    // inside the plot so the newest one is not clipped.
                     AxisMarks(values: [start, newest.date.addingTimeInterval(-30), newest.date]) { value in
-                        AxisTick()
-                        AxisValueLabel(format: .dateTime.minute(.twoDigits).second(.twoDigits))
+                        AxisGridLine()
+                        AxisValueLabel(anchor: value.index == 0 ? .topLeading
+                                       : value.index == value.count - 1 ? .topTrailing : .top) {
+                            if let date = value.as(Date.self) {
+                                Text(Self.age(of: date, at: newest.date))
+                            }
+                        }
                     }
                 }
                 .chartYAxis {
@@ -136,6 +144,11 @@ struct CPUView: View {
                 .accessibilityLabel("Manage indexing on \(volume.name)")
             }
         }
+    }
+
+    private static func age(of date: Date, at newest: Date) -> String {
+        let seconds = Int(newest.timeIntervalSince(date).rounded())
+        return seconds <= 0 ? "Now" : "\(seconds) s ago"
     }
 
     private func percentage(_ value: Double?) -> String {
