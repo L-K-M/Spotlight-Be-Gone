@@ -86,7 +86,7 @@ struct ContentView: View {
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
                                 VolumeView(volume: volume, rule: rule(for: volume),
                                            remember: { pending = .remember(volume) },
-                                           manageRules: { page = .remembered }) { kind, size in
+                                           manageRules: { page = .remembered }, openService: { page = .service }) { kind, size in
                                     pending = .operation(OperationRequest(kind, volume: volume, indexSize: size))
                                 }
                                 .disabled(model.running != nil || model.ruleBusy)
@@ -237,6 +237,7 @@ struct ContentView: View {
         case .enabled: return "Indexing on"
         case .disabled: return "Indexing off"
         case .searchDisabled: return "Indexing & search off"
+        case .serverOff: return "Spotlight off"
         case .unknown: return "Status unknown"
         }
     }
