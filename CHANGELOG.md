@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package compiles in the Swift 6 language mode, so a data race is a build
   error for every target. Building from source now needs Swift 6.0 or later
   (Xcode 16); the app still runs on macOS 14 or later.
+- CPU activity now reports the CPU time each process used since the previous
+  sample, taken every three seconds. The earlier figures were `ps`'s decaying
+  average over up to a minute, which flattened short spikes and lingered after
+  indexing had stopped. The System service page shows the same reading instead
+  of a second, differently averaged process query.
 
 ### Fixed
 
@@ -30,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The action log keeps the last 200 changes across relaunches in
   `~/Library/Application Support/Spotlight Be Gone/Action Log.json`.
-
 - The sidebar reopens on the page that was last used, falling back to CPU
   activity when that disk is not connected. ⌘1 to ⌘4 switch between the fixed
   pages, and the sidebar footer shows the app version next to macOS.

@@ -185,13 +185,20 @@ private struct ShareBar: View {
 
 @MainActor
 final class CPUMonitor: ObservableObject {
+    private static let interval: TimeInterval = 3
+    private static let window: TimeInterval = 60
+
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
+    // Each sample is the CPU used since this table was read. After a pause that is
+    // longer than two sampling intervals, as when the window was hidden, the table
+    // is too old to describe the present and the next reading only resets it.
+    private var baseline: (processes: [ProcessCPUTime], date: Date)?
 
     func sampleWhileWindowOpen() async {
         let clock = ContinuousClock()
         while !Task.isCancelled {
-            let nextSample = clock.now.advanced(by: .seconds(3))
+            let nextSample = clock.now.advanced(by: .seconds(Self.interval))
             let windowVisible = NSApp.windows.contains { window in
                 window.isVisible && !window.isMiniaturized && window.canBecomeMain && window.level == .normal
             }
@@ -204,13 +211,18 @@ final class CPUMonitor: ObservableObject {
 
     private func recordSample() async {
         do {
-            let sample = try await CPUSample.read()
+            let processes = try await ProcessCPUReader.read()
             guard !Task.isCancelled else { return }
-            if let previous = history.last, sample.date.timeIntervalSince(previous.date) > 6 || sample.date <= previous.date {
+            let now = Date()
+            defer { baseline = (processes, now) }
+            if let baseline, now.timeIntervalSince(baseline.date) <= 2 * Self.interval {
+                let sample = CPUSample.delta(from: baseline.processes, to: processes,
+                                             over: now.timeIntervalSince(baseline.date), at: now)
+                history.removeAll { now.timeIntervalSince($0.date) > Self.window }
+                history.append(sample)
+            } else {
                 history.removeAll()
             }
-            history.removeAll { sample.date.timeIntervalSince($0.date) > 60 }
-            history.append(sample)
             error = nil
         } catch {
             guard !Task.isCancelled else { return }

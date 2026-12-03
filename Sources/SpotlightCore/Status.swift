@@ -50,18 +50,13 @@ public struct ServiceInfo: Sendable {
     public let override: String
     public let sip: String
     public let detail: String
-    public let workerCount: Int?
-    public let workerCPU: Double?
 
-    public init(runtime: String, pid: Int?, override: String, sip: String, detail: String,
-                workerCount: Int? = nil, workerCPU: Double? = nil) {
+    public init(runtime: String, pid: Int?, override: String, sip: String, detail: String) {
         self.runtime = runtime
         self.pid = pid
         self.override = override
         self.sip = sip
         self.detail = detail
-        self.workerCount = workerCount
-        self.workerCPU = workerCPU
     }
 }
 
@@ -237,14 +232,13 @@ public enum StatusProbe {
         async let service = CommandRunner.read("/bin/launchctl", ["print", "system/\(serviceLabel)"])
         async let overrides = CommandRunner.read("/bin/launchctl", ["print-disabled", "system"])
         async let protection = CommandRunner.read("/usr/bin/csrutil", ["status"])
-        async let processes = try? CPUSample.read()
-        let (job, list, sipResult, ps) = await (service, overrides, protection, processes)
+        let (job, list, sipResult) = await (service, overrides, protection)
         let runtime = serviceRuntime(code: job.status, output: job.output)
         let policy = serviceOverride(code: list.status, output: list.output)
         let sip = sipState(code: sipResult.status, output: sipResult.output)
         let detail = [runtime.detail, policy.detail, cleanedLines(sipResult.output).first ?? "csrutil returned no status."]
         return ServiceInfo(runtime: runtime.state, pid: runtime.pid, override: policy.state, sip: sip,
-                           detail: detail.joined(separator: "\n"), workerCount: ps?.indexerCount, workerCPU: ps?.indexerCPU)
+                           detail: detail.joined(separator: "\n"))
     }
 
     static func serviceRuntime(code: Int32, output: String) -> (state: String, pid: Int?, detail: String) {

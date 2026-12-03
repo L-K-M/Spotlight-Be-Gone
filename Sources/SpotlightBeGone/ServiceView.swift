@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ServiceView: View {
     let service: ServiceInfo
+    let sample: CPUSample?
     let unloadBlockedBySIP: Bool
     let request: (OperationKind) -> Void
     let refresh: () -> Void
@@ -72,14 +73,11 @@ struct ServiceView: View {
     }
 
     private var workerActivity: String {
-        guard let count = service.workerCount else {
-            return "Worker activity unavailable"
-        }
+        guard let sample else { return "Worker activity is being measured" }
+        let count = sample.indexerCount
+        guard count > 0 else { return "No metadata workers are running" }
         let workers = count == 1 ? "1 metadata worker" : "\(count) metadata workers"
-        guard let cpu = service.workerCPU else {
-            return "\(workers) across all volumes"
-        }
-        let percent = cpu.formatted(.number.precision(.fractionLength(1)))
+        let percent = sample.indexerCPU.formatted(.number.precision(.fractionLength(1)))
         return "\(workers) across all volumes · \(percent)% CPU"
     }
 
