@@ -26,7 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A confirmed change no longer disappears silently when the periodic status
   refresh happened to be running. The action waits for that refresh to finish,
   so the refresh cannot publish a stale snapshot over the action's result.
-
 - A password helper that refuses to show its prompt, because the request did
   not come from the packaged app, is reported as a failure with its reason.
   It used to be reported as a cancelled action.
@@ -48,6 +47,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added removable-volume consent for the monitor and an optional Full Disk
   Access path for system-wide checks. Forgetting the final rule removes the
   shared monitor from `/Library/PrivilegedHelperTools`.
+- `scripts/build.sh` (including `--install`) and `scripts/release.sh` over the
+  shared lkm-build and lkm-release engines; CI; a tag-triggered release
+  workflow that publishes universal (Apple silicon and Intel) zip and disk
+  image downloads; Dependabot; the GLM review workflow; and the `AGENTS.md`
+  and `CLAUDE.md` agent briefs.
+
+## [1.2] - 2026-12-01
+
+Released as the tag `v1.2`. The version in `Info.plist` was later bumped to
+1.2.0 without a tag; the next `scripts/release.sh X.Y.Z` lines the two up.
+
+### Added
 
 - Native macOS app (macOS 14 or later) for checking Spotlight's CPU use and
   controlling indexing.
@@ -82,8 +93,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its deadline instead of stalling the refresh.
 - A pest-control look: a screen-printed badge, theme colours and a new app
   icon.
-- `scripts/build.sh` (including `--install`) and `scripts/release.sh` over the
-  shared lkm-build and lkm-release engines; CI; a tag-triggered release
-  workflow that publishes universal (Apple silicon and Intel) zip and disk
-  image downloads; Dependabot; the GLM review workflow; and the `AGENTS.md`
-  and `CLAUDE.md` agent briefs.
