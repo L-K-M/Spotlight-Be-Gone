@@ -18,8 +18,8 @@ struct CPUView: View {
 
     private var verdict: String {
         switch mood {
-        case .gone: return "Indexing is off on every disk. The bug is gone."
-        case .scurrying: return "Spotlight’s indexer is busy. Its processes are listed below."
+        case .gone: return "Indexing is off on every visible disk. The bug is gone."
+        case .scurrying: return "Spotlight’s indexer has been busy in the last few seconds."
         case .resting: return "Live CPU use of Spotlight’s indexing processes on this Mac."
         }
     }

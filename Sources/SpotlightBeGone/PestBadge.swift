@@ -1,27 +1,6 @@
 import SpotlightCore
 import SwiftUI
 
-/// How the badge's cockroach reacts to Spotlight.
-enum PestMood: Equatable {
-    /// The indexer is using CPU. `intensity` (0...1) sets the pace.
-    case scurrying(intensity: Double)
-    /// The indexer is quiet.
-    case resting
-    /// No visible volume has indexing on.
-    case gone
-
-    /// Smooths the last few samples so the mood does not flip on every reading.
-    static func from(recentIndexerCPU: [Double], volumes: [Volume]?) -> PestMood {
-        if let volumes, !volumes.isEmpty,
-           volumes.allSatisfy({ $0.indexing == .disabled || $0.indexing == .searchDisabled }) {
-            return .gone
-        }
-        guard !recentIndexerCPU.isEmpty else { return .resting }
-        let average = recentIndexerCPU.reduce(0, +) / Double(recentIndexerCPU.count)
-        return average >= 5 ? .scurrying(intensity: min(average / 100, 1)) : .resting
-    }
-}
-
 /// A screen-printed field patch, drawn in a 144 × 76 point design space.
 struct PestBadge: View {
     var mood: PestMood = .resting

@@ -27,7 +27,7 @@ swift test                  # run the tests
 
 ## Follow a CPU spike
 
-**CPU activity** samples macOS process CPU estimates every three seconds while the window is open. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. Different sampling intervals can give different readings. The enabled-volume list identifies where indexing is allowed. Process CPU readings apply across the Mac. The badge in the page header follows along: its cockroach scurries for a moment after each sample that finds the indexer busy, rests when it is quiet, and lies belly up once no visible disk has indexing on. With **Reduce motion** turned on, it does not move.
+**CPU activity** samples macOS process CPU estimates every three seconds while the window is open. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. Different sampling intervals can give different readings. The enabled-volume list identifies where indexing is allowed. Process CPU readings apply across the Mac. The badge in the page header follows along: its cockroach scurries for a moment after each sample while the indexer has been busy over the last few seconds, rests when it is quiet, and lies belly up once no visible disk has indexing on. With **Reduce motion** turned on, it does not move.
 
 ## Volume controls
 

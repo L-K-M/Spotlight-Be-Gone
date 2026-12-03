@@ -1,3 +1,4 @@
+import SpotlightCore
 import SwiftUI
 
 extension Color {
