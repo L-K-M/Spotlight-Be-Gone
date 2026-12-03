@@ -13,7 +13,7 @@ struct CPUView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(symbol: "waveform.path.ecg", title: "CPU activity",
-                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.", showsMascot: true)
+                       subtitle: "See how much CPU Spotlight’s indexing workers and related processes are using.", showsMascot: true)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),
@@ -21,7 +21,7 @@ struct CPUView: View {
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
                                symbol: "cpu", tint: .blue)
                 }
-                Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
+                Text("Samples every 3 seconds while the window is visible. 100% equals one CPU core.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             ActionGroup(title: "Indexer CPU · last minute") {
@@ -57,9 +57,8 @@ struct CPUView: View {
                 .chartXScale(domain: start...newest.date)
                 .chartYScale(domain: 0...ceiling)
                 .chartXAxis {
-                    AxisMarks(values: [start, newest.date.addingTimeInterval(-30), newest.date]) { value in
-                        AxisTick()
-                        AxisValueLabel(format: .dateTime.minute(.twoDigits).second(.twoDigits))
+                    AxisMarks(values: [start, newest.date.addingTimeInterval(-30), newest.date]) { _ in
+                        AxisGridLine()
                     }
                 }
                 .chartYAxis {
@@ -73,11 +72,23 @@ struct CPUView: View {
                 .frame(height: 100)
                 .accessibilityLabel("Spotlight Indexer CPU history")
 
+                HStack {
+                    Text("60s ago")
+                    Spacer()
+                    Text("30s ago")
+                    Spacer()
+                    Text("Latest")
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+                let timestamp = newest.date.formatted(date: .omitted, time: .standard)
                 if let error = monitor.error {
+                    Label("Last known sample at \(timestamp)", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
                     Text(error).foregroundStyle(.secondary)
                 } else {
-                    Text("Latest sample at \(newest.date.formatted(date: .omitted, time: .standard))")
-                        .foregroundStyle(.secondary)
+                    Text("Latest sample at \(timestamp)").foregroundStyle(.secondary)
                 }
             }.font(.caption)
         } else {
