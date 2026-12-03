@@ -138,11 +138,17 @@ public enum IndexingRules {
     fail "macOS could not register this background rule. Review Login Items in System Settings."
     """#
 
+    // The monitor relocates a saved disk only as the startup disk or a direct child of
+    // /Volumes, so a rule for any other mount could never be applied.
+    public static func canRemember(_ volume: Volume) -> Bool {
+        guard volume.uuid.flatMap(UUID.init(uuidString:)) != nil else { return false }
+        return volume.path == "/" || (volume.path as NSString).deletingLastPathComponent == "/Volumes"
+    }
+
     static func installArguments(for volume: Volume) throws -> [String] {
         guard let id = volume.uuid.flatMap(UUID.init(uuidString:)) else { throw RuleError("A valid volume identifier is required.") }
         let path = spotlightMount(for: volume.path)
-        guard (volume.path == "/" || (volume.path as NSString).deletingLastPathComponent == "/Volumes"),
-              !path.utf8.contains(0), !path.contains(where: \.isNewline) else {
+        guard canRemember(volume), !path.utf8.contains(0), !path.contains(where: \.isNewline) else {
             throw RuleError("Choose the startup disk or a locally mounted volume in /Volumes.")
         }
         let plist: [String: Any] = [

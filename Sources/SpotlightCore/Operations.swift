@@ -75,6 +75,9 @@ public struct OperationRequest: Identifiable, Codable, Sendable {
         self.volume = volume
     }
 
+    // The identity is per request and never travels with a saved log entry.
+    private enum CodingKeys: String, CodingKey { case kind, volume, indexSize }
+
     public var targetName: String { volume?.name ?? "This Mac" }
     public var targetPath: String { volume.map { spotlightMount(for: $0.path) } ?? "system/com.apple.metadata.mds" }
 

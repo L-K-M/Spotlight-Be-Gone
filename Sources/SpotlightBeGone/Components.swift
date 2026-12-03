@@ -1,3 +1,4 @@
+import SpotlightCore
 import SwiftUI
 
 extension Color {
@@ -8,6 +9,8 @@ extension Color {
     static let fieldGround = adaptive(light: 0xF4EFDf, dark: 0x1C2925)
     static let cardFill = adaptive(light: 0xFFFCF3, dark: 0x283830)
     static let fieldRule = adaptive(light: 0xCECAB4, dark: 0x4F6154)
+    // Lighter than system red so it stays legible on the dark button bezel.
+    static let destructive = adaptive(light: 0xFF3B30, dark: 0xFF6B5C)
 
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -43,6 +46,7 @@ struct PageHeader: View {
     let title: String
     let subtitle: String
     var showsMascot = false
+    var pestLevel: PestLevel?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -62,7 +66,7 @@ struct PageHeader: View {
             }
             if showsMascot {
                 Spacer(minLength: 2)
-                PestBadge().frame(width: 136, height: 78)
+                MascotBadge(level: pestLevel).frame(width: 136, height: 78)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,6 +79,50 @@ struct PageHeader: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+// The patch scurries while Spotlight is busy and carries a stamp with the pest level.
+private struct MascotBadge: View {
+    let level: PestLevel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.35, paused: reduceMotion || level == nil || level == .clear)) { context in
+            let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.35)
+            PestBadge()
+                .offset(x: jitter(tick), y: jitter(tick &+ 11) * 0.6)
+                .animation(.linear(duration: 0.3), value: tick)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let level { PestStamp(level: level).offset(x: 8, y: 7) }
+        }
+    }
+
+    private func jitter(_ tick: Int) -> CGFloat { CGFloat((tick * 7 % 5) - 2) * 0.8 }
+}
+
+private struct PestStamp: View {
+    let level: PestLevel
+
+    private var ink: Color {
+        switch level {
+        case .clear: return .leaf
+        case .active: return Color(red: 0.78, green: 0.47, blue: 0.03)
+        case .infestation: return Color(red: 0.81, green: 0.30, blue: 0.19)
+        }
+    }
+
+    var body: some View {
+        Text(level.rawValue.uppercased())
+            .font(.system(size: 10, weight: .heavy, design: .monospaced)).tracking(1.1)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(Color.fieldPaper))
+            .overlay(Capsule().strokeBorder(ink, lineWidth: 1.5))
+            .rotationEffect(.degrees(-7))
+            .accessibilityLabel("Pest level: \(level.rawValue)")
+            .help("Spotlight Indexer CPU in the latest sample: \(level.rawValue)")
     }
 }
 
@@ -124,7 +172,6 @@ struct ActionRow: View {
     let button: String
     var destructive = false
     let action: () -> Void
-
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -135,11 +182,12 @@ struct ActionRow: View {
             }
             Spacer(minLength: 2)
             Button(role: destructive ? .destructive : nil, action: action) {
-                // An explicit colour overrides the system's disabled styling, and
-                // macOS does not tint destructive push buttons by itself. Apply red
-                // only while the row is enabled; otherwise use the system label.
+                // An explicit colour overrides the system's disabled styling, even
+                // `Color.primary`, and macOS does not tint destructive push buttons by
+                // itself. Apply red only while the row is enabled; otherwise leave the
+                // label to the system, which dims it when the row is disabled.
                 if destructive && isEnabled {
-                    Text(button).foregroundStyle(Color.red)
+                    Text(button).foregroundStyle(Color.destructive)
                 } else {
                     Text(button)
                 }
