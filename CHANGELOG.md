@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button is reserved for removing or rebuilding an index and for unloading or
   disabling the Spotlight service; turning indexing or searches off on a disk
   is reversible and no longer uses it.
+- **Remembered drives** keeps listing the healthy rules when one saved rule is
+  unreadable or has an unexpected format. The problem is shown on that rule,
+  which can still be forgotten. Earlier, one such file hid every rule.
 
 ### Added
 
