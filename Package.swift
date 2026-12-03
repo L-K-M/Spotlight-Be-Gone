@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
@@ -16,5 +16,7 @@ let package = Package(
         .executableTarget(name: "SpotlightBeGone", dependencies: ["SpotlightCore"]),
         .testTarget(name: "SpotlightCoreTests", dependencies: ["SpotlightCore"]),
         .testTarget(name: "SpotlightBeGoneTests", dependencies: ["SpotlightBeGone", "SpotlightCore"])
-    ]
+    ],
+    // Swift 6 language mode: data-race safety is a compile-time error for every target.
+    swiftLanguageModes: [.v6]
 )

@@ -1,7 +1,7 @@
 import SwiftUI
 import SpotlightCore
 
-struct ActivityEntry: Identifiable {
+struct ActivityEntry: Identifiable, Codable {
     let id = UUID()
     let date = Date()
     let request: OperationRequest
@@ -33,36 +33,35 @@ final class AppModel: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var refreshing = false
     @Published private(set) var running: OperationRequest?
-    @Published private(set) var entries: [ActivityEntry] = []
+    @Published private(set) var entries: [ActivityEntry] =
+        ActivityLogStore.load(ActivityEntry.self, from: ActivityLogStore.defaultURL)
     @Published var notice: ActivityEntry?
     @Published private(set) var rules: [RememberedDrive] = []
     @Published private(set) var ruleBusy = false
     @Published private(set) var ruleError: String?
     private var ruleActionError: String?
-    private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
+    // A confirmed action waits for a refresh that is already reading the system, so
+    // the refresh cannot publish a pre-action snapshot over the action's own result.
+    private var refreshInFlight: Task<Void, Never>?
 
     var unloadBlockedBySIP: Bool {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
     func refresh() async {
-        guard !refreshing, running == nil, !ruleBusy else { return }
+        guard refreshInFlight == nil, running == nil, !ruleBusy else { return }
         refreshing = true
-        defer {
-            refreshing = false
-            let waiters = refreshWaiters
-            refreshWaiters = []
-            waiters.forEach { $0.resume() }
-        }
-        await refreshState()
+        let task = Task { await refreshState() }
+        refreshInFlight = task
+        await task.value
+        refreshInFlight = nil
+        refreshing = false
     }
 
-    // The periodic refresh can start between the click that confirms a change and
-    // the change itself. Wait for it to finish rather than dropping the change.
-    // Callers claim `running` or `ruleBusy` first, so no new refresh can start.
-    private func refreshFinished() async {
-        guard refreshing else { return }
-        await withCheckedContinuation { refreshWaiters.append($0) }
+    // Callers claim `running` or `ruleBusy` first. That keeps a new refresh from
+    // starting between the end of this wait and the change itself.
+    private func waitForRefresh() async {
+        if let pending = refreshInFlight { await pending.value }
     }
 
     private func refreshState() async {
@@ -95,7 +94,7 @@ final class AppModel: ObservableObject {
         guard running == nil, !ruleBusy else { return }
         ruleBusy = true
         defer { ruleBusy = false }
-        await refreshFinished()
+        await waitForRefresh()
         ruleActionError = nil
         do { try await change() }
         catch { recordRuleError(error, context: "Could not update the saved rule.") }
@@ -107,7 +106,7 @@ final class AppModel: ObservableObject {
         if request.kind == .unloadService && unloadBlockedBySIP { return }
         running = request
         defer { running = nil }
-        await refreshFinished()
+        await waitForRefresh()
         ruleActionError = nil
         // Read the authoritative job file again: another app instance may have
         // enrolled the disk since this window's last refresh.
@@ -131,6 +130,8 @@ final class AppModel: ObservableObject {
         let outcome = request.outcome(for: result, snapshot: observed)
         let entry = ActivityEntry(request: request, outcome: outcome, result: result)
         entries.insert(entry, at: 0)
+        // The in-memory log still covers this session if the file cannot be written.
+        try? ActivityLogStore.save(entries, to: ActivityLogStore.defaultURL)
         notice = entry
         if remember, request.kind == .stopIndexing, outcome == .verified, let volume = request.volume {
             do { try await IndexingRules.remember(volume) }
