@@ -32,6 +32,7 @@ swift test                  # run the tests
 ## Volume controls
 
 Choose a disk in the sidebar to see its indexing policy and whether its Spotlight index directory exists. On the startup disk, the app addresses the writable Data volume and checks both the legacy index location and the newer BootVolume store. The app checks the volume UUID and mount point before running a change. Hidden system mounts and network shares are outside the volume list.
+The list updates as soon as a disk is connected, removed or renamed.
 
 | Action | Command | Effect |
 | --- | --- | --- |

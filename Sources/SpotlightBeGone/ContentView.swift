@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import SpotlightCore
 
@@ -213,6 +214,7 @@ struct ContentView: View {
                 }
             }
         }
+        .onReceive(mountEvents) { _ in Task { await model.refresh() } }
         .task { await cpu.sampleWhileWindowOpen() }
         .task(id: phase) {
             guard phase == .active || model.snapshot == nil else { return }
@@ -224,6 +226,16 @@ struct ContentView: View {
     }
 
     private static let settledOutcomes: Set<OperationOutcome> = [.verified, .requested, .cancelled]
+
+    // A disk that arrives or leaves should show up at once, not on the next 15-second
+    // poll. Mounts arrive in bursts and a new volume needs a moment before mdutil
+    // can answer for it, so the events are held back briefly.
+    private var mountEvents: AnyPublisher<Notification, Never> {
+        let center = NSWorkspace.shared.notificationCenter
+        let events = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+                      NSWorkspace.didRenameVolumeNotification].map { center.publisher(for: $0) }
+        return Publishers.MergeMany(events).debounce(for: .seconds(1), scheduler: RunLoop.main).eraseToAnyPublisher()
+    }
 
     private func rule(for volume: Volume) -> RememberedDrive? {
         guard let uuid = volume.uuid.flatMap(UUID.init(uuidString:)) else { return nil }
