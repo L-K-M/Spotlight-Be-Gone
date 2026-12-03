@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- When **Keep indexing off after restart or reconnect** was checked but turning
+  indexing off failed or could not be confirmed, the drive was silently not
+  remembered. The app now says so and how to remember it later.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume

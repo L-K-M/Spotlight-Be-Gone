@@ -49,7 +49,7 @@ For a non-startup volume, confirm the action and choose the disk in the macOS fi
 
 ## Remembered drives
 
-Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
+Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. The app saves the rule only after the refreshed status shows indexing off; if it cannot confirm that, it says the drive was not remembered. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
 
 macOS schedules the monitor at startup, on mounts, and every minute while the Mac is awake, even with Spotlight Be Gone closed. The monitor checks the mounted disk’s UUID and indexing state before turning indexing off. A rename preserves the rule. If multiple mounted disks share the same UUID, the monitor reports the conflict and waits.
 

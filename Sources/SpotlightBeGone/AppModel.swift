@@ -116,14 +116,21 @@ final class AppModel: ObservableObject {
         let entry = ActivityEntry(request: request, outcome: outcome, result: result)
         entries.insert(entry, at: 0)
         notice = entry
-        if remember, request.kind == .stopIndexing, outcome == .verified, let volume = request.volume {
-            do { try await IndexingRules.remember(volume) }
-            catch { recordRuleError(error, context: "Indexing was turned off, but the rule could not be saved.") }
+        switch request.rememberFollowUp(requested: remember, outcome: outcome) {
+        case .install:
+            if let volume = request.volume {
+                do { try await IndexingRules.remember(volume) }
+                catch { recordRuleError(error, context: "Indexing was turned off, but the rule could not be saved.") }
+            }
             await refreshState()
-        } else if removedRule {
+        case .skipped(let reason):
+            // The user asked to remember this drive. Never drop that silently.
+            ruleActionError = reason
+            ruleError = reason
+        case .none where removedRule:
             if outcome != .verified { ruleActionError = "The saved rule was removed. Turning indexing on was not verified." }
             await refreshState()
-        } else {
+        case .none:
             ruleError = nil
         }
     }
