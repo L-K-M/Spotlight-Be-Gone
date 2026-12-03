@@ -5,7 +5,7 @@ public func spotlightMount(for path: String) -> String {
         ? "/System/Volumes/Data" : path
 }
 
-public enum OperationKind: String, Sendable {
+public enum OperationKind: String, CaseIterable, Sendable {
     case stopIndexing = "Turn off indexing"
     case startIndexing = "Turn on indexing"
     case stopSearching = "Disable Spotlight searches"
@@ -80,6 +80,31 @@ public struct OperationRequest: Identifiable, Sendable {
         "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    /// The sentence macOS shows in its administrator dialog. It names the action and
+    /// the target, so the user knows what the password authorizes.
+    public var authorizationPrompt: String {
+        let disk = "“" + Self.displayName(targetName) + "”"
+        switch kind {
+        case .stopIndexing: return "Spotlight Be Gone wants to turn off Spotlight indexing on \(disk)."
+        case .startIndexing: return "Spotlight Be Gone wants to turn on Spotlight indexing on \(disk)."
+        case .stopSearching: return "Spotlight Be Gone wants to disable Spotlight searches on \(disk)."
+        case .eraseIndex: return "Spotlight Be Gone wants to remove the Spotlight index on \(disk)."
+        case .rebuildIndex: return "Spotlight Be Gone wants to rebuild the Spotlight index on \(disk)."
+        case .unloadService: return "Spotlight Be Gone wants to unload the Spotlight metadata service for this Mac."
+        case .loadService: return "Spotlight Be Gone wants to load the Spotlight metadata service."
+        case .disableService: return "Spotlight Be Gone wants to stop the Spotlight metadata service from loading, including after a restart."
+        case .enableService: return "Spotlight Be Gone wants to allow the Spotlight metadata service to load."
+        }
+    }
+
+    // Volume names may contain line breaks or control characters. Keep the name on
+    // one line in the dialog and bound its length.
+    static func displayName(_ name: String) -> String {
+        let separators = CharacterSet.controlCharacters.union(.newlines)
+        let words = name.components(separatedBy: separators).filter { !$0.isEmpty }.joined(separator: " ")
+        return words.count > 60 ? String(words.prefix(59)) + "…" : words
+    }
+
     public var preview: String {
         if let flags = kind.mdutilFlags {
             return (["/usr/bin/mdutil"] + flags + [Self.shellQuoted(targetPath)]).joined(separator: " ")
@@ -145,7 +170,7 @@ public struct OperationRequest: Identifiable, Sendable {
                 return await CommandRunner.authorizeDisk(volume, arguments: args, action: kind.rawValue,
                                                          tryAsOwner: kind == .stopIndexing || kind == .startIndexing)
             }
-            return await CommandRunner.authorize(args)
+            return await CommandRunner.authorize(args, prompt: authorizationPrompt)
         } catch {
             return CommandResult(status: -1, output: error.localizedDescription)
         }

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The macOS administrator dialog for service and startup-disk changes says
+  what it authorizes, such as "Spotlight Be Gone wants to turn off Spotlight
+  indexing on “Macintosh HD”.", instead of "wants to change a system setting".
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume
