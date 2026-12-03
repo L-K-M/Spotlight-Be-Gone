@@ -53,6 +53,7 @@ private enum PendingChange: Identifiable {
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = AppModel()
     @StateObject private var cpu = CPUMonitor()
     @State private var page: Page = Page.restore()
@@ -118,15 +119,28 @@ struct ContentView: View {
                             .buttonStyle(.plain).accessibilityLabel("Dismiss status")
                     }
                     .font(.callout).padding(12).background(.regularMaterial)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Divider()
                 footer
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.notice?.id)
             .background(Color.fieldGround)
         }
         .tint(.leaf)
-        .onChange(of: page) { _, selected in selected.persist() }
+        // A settled result has done its job once read; a failure or an unconfirmed
+        // change stays until it is dismissed.
+        .task(id: model.notice?.id) {
+            guard let entry = model.notice, Self.settledOutcomes.contains(entry.outcome) else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled, model.notice?.id == entry.id { model.notice = nil }
+        }
+        .onChange(of: page) { _, selected in
+            selected.persist()
+            // The log shows the same entry at the top, so the banner is spent once visited.
+            if selected == .log { model.notice = nil }
+        }
         .onChange(of: model.snapshot?.volumes) { _, volumes in
             guard let volumes else { return }
             if case .volume(let path) = restoredPage, !volumes.contains(where: { $0.path == path }) { page = .cpu }
@@ -167,6 +181,8 @@ struct ContentView: View {
             } while !Task.isCancelled && phase == .active
         }
     }
+
+    private static let settledOutcomes: Set<OperationOutcome> = [.verified, .requested, .cancelled]
 
     private func rule(for volume: Volume) -> RememberedDrive? {
         guard let uuid = volume.uuid.flatMap(UUID.init(uuidString:)) else { return nil }
