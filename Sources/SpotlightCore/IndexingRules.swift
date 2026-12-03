@@ -133,6 +133,7 @@ public enum IndexingRules {
         }
         let plist: [String: Any] = [
             "Label": label(for: id), "Comment": volume.name,
+            "AssociatedBundleIdentifiers": ["ch.lkmc.SpotlightBeGone"],
             "ProgramArguments": [DriveMonitorInstallation.executable, id.uuidString.lowercased()],
             "RunAtLoad": true, "StartOnMount": true, "StartInterval": 60,
             "ProcessType": "Background", "LowPriorityIO": true
