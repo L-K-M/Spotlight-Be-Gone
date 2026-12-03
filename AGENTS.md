@@ -42,15 +42,18 @@ user-facing description of each action; keep it in step as behavior changes.
     remembered for the session as a security-scoped URL (uses AppKit).
   - `Status.swift`: volume, indexing (one `mdutil -a -s` pass, with per-disk
     fallbacks), store and service probes and parsers.
-  - `CPUSample.swift`: `ps` sampling and the Spotlight process grouping.
+  - `CPUSample.swift`: Spotlight process grouping and the CPU used between
+    two `ps` process tables (`pid`, accumulated time, executable). `ps` is the
+    only unprivileged source for the system daemons' CPU time.
 - `Sources/SpotlightDriveMonitor`: runs the fixed rule for one UUID. Its
   foreground mode requests removable-drive access for the console user.
 - `Sources/SpotlightAuthorization`: the askpass helper `sudo` runs. It checks
   that it runs as the console user, shows the password or smart-card prompt,
   and answers `sudo` over its private pipe.
 - `Sources/SpotlightBeGone`: the SwiftUI app (sidebar, volume, service, CPU
-  and action views, the pest-control badge; `AppModel` serializes refreshes
-  and actions).
+  and action views, the pest-control badge, the opt-in menu bar item;
+  `AppModel` serializes refreshes and actions; `AppDelegate` owns the CPU
+  monitor and runs it for the lifetime of the app).
 - `Resources/Info.plist`: bundle metadata and the single version source.
 - `scripts/build-app.sh`: builds the app and both helpers, assembles
   `dist/Spotlight Be Gone.app`, and ad-hoc signs the nested helpers before

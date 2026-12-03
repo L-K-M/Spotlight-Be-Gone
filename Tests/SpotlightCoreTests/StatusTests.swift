@@ -7,7 +7,9 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: path + "Indexing enabled. \n").state, .enabled)
         XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: path + "Indexing disabled.").state, .disabled)
         XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: path + "Indexing and searching disabled.").state, .searchDisabled)
-        XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: "Spotlight server is disabled.").state, .unknown)
+        XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: path + "Spotlight server is disabled.").state, .serverOff)
+        XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: "Spotlight server is disabled.").state, .serverOff)
+        XCTAssertEqual(StatusProbe.indexingStatus(code: 1, output: "Spotlight server is disabled.").state, .unknown)
         XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: "Error: unknown indexing state.").state, .unknown)
         XCTAssertEqual(StatusProbe.indexingStatus(code: 0, output: "Must be root to run this command").state, .unknown)
         XCTAssertEqual(StatusProbe.indexingStatus(code: 1, output: path + "Indexing enabled.").state, .unknown)
@@ -23,15 +25,19 @@ final class StatusTests: XCTestCase {
         \tIndexing disabled.
         /Volumes/Backup disk 2:
         \tIndexing enabled.
+        /Volumes/Backup disk 3:
+        \tSpotlight server is disabled.
         /System/Volumes/Preboot:
         \tIndexing enabled.
         """
-        let mounts: Set<String> = ["/", "/System/Volumes/Data", "/Volumes/Backup disk", "/Volumes/Backup disk 2", "/Volumes/Backup"]
+        let mounts: Set<String> = ["/", "/System/Volumes/Data", "/Volumes/Backup disk", "/Volumes/Backup disk 2", "/Volumes/Backup disk 3",
+                                   "/Volumes/Backup"]
         let statuses = StatusProbe.bulkIndexingStatuses(CommandResult(status: 0, output: report), mountPaths: mounts)
         XCTAssertEqual(statuses["/"]?.state, .enabled)
         XCTAssertEqual(statuses["/System/Volumes/Data"]?.state, .searchDisabled)
         XCTAssertEqual(statuses["/Volumes/Backup disk"]?.state, .disabled)
         XCTAssertEqual(statuses["/Volumes/Backup disk 2"]?.state, .enabled)
+        XCTAssertEqual(statuses["/Volumes/Backup disk 3"]?.state, .serverOff)
         XCTAssertNil(statuses["/Volumes/Backup"])
         XCTAssertNil(statuses["/System/Volumes/Preboot"])
     }
