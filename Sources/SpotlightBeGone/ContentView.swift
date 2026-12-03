@@ -102,7 +102,7 @@ struct ContentView: View {
                     pending = nil
                 } apply: { remember in
                     pending = nil
-                    Task { await model.apply(request, remember: remember) }
+                    Task { await apply(request, remember: remember) }
                 }
             case .remember(let volume):
                 RuleConfirmation(name: volume.name, uuid: volume.uuid, forgetting: false, busy: busy) {
@@ -127,6 +127,18 @@ struct ContentView: View {
                 if pending == nil { await model.refresh() }
                 try? await Task.sleep(for: .seconds(15))
             } while !Task.isCancelled && phase == .active
+        }
+    }
+
+    private func apply(_ request: OperationRequest, remember: Bool) async {
+        await model.apply(request, remember: remember)
+        // Removing or rebuilding changes the index, and a rebuild usually leaves the
+        // store present, so a cached size would be stale. A cancelled change did nothing.
+        guard request.kind == .eraseIndex || request.kind == .rebuildIndex, let volume = request.volume,
+              let entry = model.entries.first, entry.request.id == request.id, entry.outcome != .cancelled else { return }
+        sizes.discardReadings(for: volume)
+        if let current = model.snapshot?.volumes.first(where: { $0.path == volume.path && $0.uuid == volume.uuid }) {
+            await sizes.measure(current)
         }
     }
 

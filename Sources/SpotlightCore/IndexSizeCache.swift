@@ -41,6 +41,14 @@ public final class IndexSizeCache: ObservableObject {
         case administrator
     }
 
+    /// The index was removed or rebuilt, which can leave its store state unchanged.
+    /// Forget every reading for this volume, and ignore measurements still running.
+    public func discardReadings(for volume: Volume) {
+        let matches = { (key: Key) in key.path == volume.path && key.uuid == volume.uuid }
+        for key in readings.keys where matches(key) { readings[key] = nil }
+        for key in inFlight.keys where matches(key) { inFlight[key] = nil }
+    }
+
     public func measure(_ volume: Volume, _ mode: Mode = .whenNeeded) async {
         let key = Self.key(for: volume)
         if mode == .whenNeeded {

@@ -68,6 +68,33 @@ final class IndexSizeCacheTests: XCTestCase {
         XCTAssertEqual(sizes.reading(for: disk(store: .absent)), .absent)
     }
 
+    func testARebuiltIndexIsMeasuredAgainAlthoughItsStoreStaysPresent() async {
+        let rebuilt = IndexSizeReading.measured(bytes: 512, at: Date(timeIntervalSince1970: 2))
+        let other = Volume(path: "/Volumes/Other", name: "Other", uuid: nil, indexing: .enabled,
+                           indexingDetail: "", store: .present)
+        let probe = FakeProbe([size, size, rebuilt])
+        let sizes = cache(probe)
+        await sizes.measure(disk(), .administrator)
+        await sizes.measure(other)
+        sizes.discardReadings(for: disk(store: .absent))  // any store state names the same volume
+        XCTAssertNil(sizes.reading(for: disk()))
+        XCTAssertEqual(sizes.reading(for: other), size)
+        await sizes.measure(disk())
+        XCTAssertEqual(sizes.reading(for: disk()), rebuilt)
+    }
+
+    func testAMeasurementRunningDuringARebuildIsNotPublished() async {
+        let probe = FakeProbe([size])
+        await probe.hold()
+        let sizes = cache(probe)
+        let before = Task { await sizes.measure(disk()) }
+        while await probe.calls.isEmpty { await Task.yield() }
+        sizes.discardReadings(for: disk())
+        await probe.release()
+        await before.value
+        XCTAssertNil(sizes.reading(for: disk()), "A size read before the rebuild finished must not appear.")
+    }
+
     func testReturningDuringAMeasurementDoesNotStartAnother() async {
         let probe = FakeProbe([size])
         await probe.hold()
