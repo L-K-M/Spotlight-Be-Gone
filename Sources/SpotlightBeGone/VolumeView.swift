@@ -72,7 +72,7 @@ struct VolumeView: View {
                 Divider()
                 ActionRow(title: "Rebuild index", detail: volume.indexing == .enabled
                           ? "Erase and recreate the index. This can increase CPU use."
-                          : "Turn indexing on to rebuild the index.", button: "Rebuild…") {
+                          : "Turn indexing on to rebuild the index.", button: "Rebuild…", destructive: true) {
                     request(.rebuildIndex, nil)
                 }.disabled(volume.indexing != .enabled)
             }

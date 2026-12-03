@@ -38,6 +38,7 @@ final class OperationTests: XCTestCase {
     func testDestructiveStyleIsReservedForErasingOrMacWideActions() {
         let destructive: Set<OperationKind> = [.eraseIndex, .rebuildIndex, .unloadService, .disableService]
         let reversible: Set<OperationKind> = [.stopIndexing, .startIndexing, .stopSearching, .loadService, .enableService]
+        XCTAssertEqual(destructive.union(reversible), Set(OperationKind.allCases), "Classify every action.")
         for kind in destructive { XCTAssertTrue(kind.destructive, kind.rawValue) }
         for kind in reversible { XCTAssertFalse(kind.destructive, kind.rawValue) }
     }
