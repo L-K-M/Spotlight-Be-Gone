@@ -9,6 +9,20 @@ public struct RememberedDrive: Identifiable, Sendable {
     public let lastExitStatus: Int32?
     public let requiresApproval: Bool
     public let usesDriveMonitor: Bool
+    /// A problem with the saved rule file itself, such as an unreadable or
+    /// unexpected format. The rule stays listed so the other rules remain usable.
+    public let issue: String?
+
+    init(id: UUID, name: String, loaded: Bool, lastExitStatus: Int32?, requiresApproval: Bool,
+         usesDriveMonitor: Bool, issue: String? = nil) {
+        self.id = id
+        self.name = name
+        self.loaded = loaded
+        self.lastExitStatus = lastExitStatus
+        self.requiresApproval = requiresApproval
+        self.usesDriveMonitor = usesDriveMonitor
+        self.issue = issue
+    }
 }
 
 /// The system job is both the saved preference and its implementation. No second
@@ -163,31 +177,68 @@ public enum IndexingRules {
         }
     }
 
+    // One unreadable file must not hide the other rules: each file is reported on
+    // its own, with the problem attached, and the registration checks run together.
     public static func read() async throws -> [RememberedDrive] {
+        try await read(from: directory)
+    }
+
+    static func read(from directory: URL) async throws -> [RememberedDrive] {
         let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-        var rules: [RememberedDrive] = []
-        for file in entries {
+        let files = entries.filter { file in
             let name = file.deletingPathExtension().lastPathComponent
             guard file.pathExtension == "plist", name.hasPrefix(prefix),
-                  let id = UUID(uuidString: String(name.dropFirst(prefix.count))), label(for: id) == name else { continue }
-            let data = try Data(contentsOf: file)
-            guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-                  plist["Label"] as? String == name, let args = plist["ProgramArguments"] as? [String],
-                  args == [DriveMonitorInstallation.executable, id.uuidString.lowercased()] ||
-                    (args.count == 5 && args[0] == "/bin/sh" && args[3] == "SpotlightBeGone" && args[4] == id.uuidString.lowercased()) else {
-                throw RuleError("The saved rule for \(id.uuidString) is unreadable.")
+                  let id = UUID(uuidString: String(name.dropFirst(prefix.count))) else { return false }
+            return label(for: id) == name
+        }
+        return await withTaskGroup(of: RememberedDrive?.self) { group in
+            for file in files { group.addTask { await readRule(file) } }
+            var rules: [RememberedDrive] = []
+            for await rule in group { if let rule { rules.append(rule) } }
+            return rules.sorted {
+                let comparison = $0.name.localizedStandardCompare($1.name)
+                return comparison == .orderedSame ? $0.id.uuidString < $1.id.uuidString : comparison == .orderedAscending
             }
-            let registration = await CommandRunner.read("/bin/launchctl", ["print", "system/" + name])
-            let state = jobStatus(registration)
-            let approval = SMAppService.statusForLegacyPlist(at: file) == .requiresApproval
-            rules.append(RememberedDrive(id: id, name: plist["Comment"] as? String ?? id.uuidString,
-                                         loaded: state.loaded, lastExitStatus: state.lastExitStatus, requiresApproval: approval,
-                                         usesDriveMonitor: args.first == DriveMonitorInstallation.executable))
         }
-        return rules.sorted {
-            let comparison = $0.name.localizedStandardCompare($1.name)
-            return comparison == .orderedSame ? $0.id.uuidString < $1.id.uuidString : comparison == .orderedAscending
+    }
+
+    private static func readRule(_ file: URL) async -> RememberedDrive? {
+        let name = file.deletingPathExtension().lastPathComponent
+        let id = UUID(uuidString: String(name.dropFirst(prefix.count)))!
+        let registration = await CommandRunner.read("/bin/launchctl", ["print", "system/" + name])
+        let state = jobStatus(registration)
+        let approval = SMAppService.statusForLegacyPlist(at: file) == .requiresApproval
+        let unreadable = "The saved rule for \(id.uuidString) is unreadable. Forget it and choose Keep indexing off again."
+        let plist: [String: Any]
+        do {
+            let data = try Data(contentsOf: file)
+            guard let decoded = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+                return RememberedDrive(id: id, name: "Unreadable rule", loaded: state.loaded, lastExitStatus: state.lastExitStatus,
+                                       requiresApproval: approval, usesDriveMonitor: false, issue: unreadable)
+            }
+            plist = decoded
+        } catch CocoaError.fileReadNoSuchFile {
+            // Removed by another copy of the app between listing and reading.
+            return nil
+        } catch {
+            return RememberedDrive(id: id, name: "Unreadable rule", loaded: state.loaded, lastExitStatus: state.lastExitStatus,
+                                   requiresApproval: approval, usesDriveMonitor: false, issue: unreadable)
         }
+        let savedName = plist["Comment"] as? String ?? id.uuidString
+        guard plist["Label"] as? String == name, let args = plist["ProgramArguments"] as? [String] else {
+            return RememberedDrive(id: id, name: savedName, loaded: state.loaded, lastExitStatus: state.lastExitStatus,
+                                   requiresApproval: approval, usesDriveMonitor: false,
+                                   issue: "The saved rule for \(id.uuidString) has an unexpected format.")
+        }
+        let monitor = args == [DriveMonitorInstallation.executable, id.uuidString.lowercased()]
+        let legacy = args.count == 5 && args[0] == "/bin/sh" && args[3] == "SpotlightBeGone" && args[4] == id.uuidString.lowercased()
+        guard monitor || legacy else {
+            return RememberedDrive(id: id, name: savedName, loaded: state.loaded, lastExitStatus: state.lastExitStatus,
+                                   requiresApproval: approval, usesDriveMonitor: false,
+                                   issue: "The saved rule for \(id.uuidString) runs an unexpected program.")
+        }
+        return RememberedDrive(id: id, name: savedName, loaded: state.loaded, lastExitStatus: state.lastExitStatus,
+                               requiresApproval: approval, usesDriveMonitor: monitor)
     }
 
     public static var driveMonitorURL: URL { DriveMonitorInstallation.bundle }

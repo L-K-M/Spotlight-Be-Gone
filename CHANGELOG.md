@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When **Keep indexing off after restart or reconnect** was checked but turning
   indexing off failed or could not be confirmed, the drive was silently not
   remembered. The app now says so and how to remember it later.
+- **Remembered drives** keeps listing the healthy rules when one saved rule is
+  unreadable or has an unexpected format. The problem is shown on that rule,
+  which can still be forgotten. Earlier, one such file hid every rule.
 
 ### Added
 
