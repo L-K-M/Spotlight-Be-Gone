@@ -29,6 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The window no longer re-renders every page on each 3-second CPU sample; only
+  the views that show a sample observe them, and the diagnostic report is built
+  when you copy it.
+- The footer no longer flashes a spinner and disables **Refresh** during the
+  background status check every 15 seconds. Progress shows for a refresh you
+  start, and a refresh requested while a background check runs reads the
+  system again once it finishes.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.

@@ -34,6 +34,10 @@ struct ActivityEntry: Identifiable, Codable {
 final class AppModel: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var refreshing = false
+    /// True only while a refresh the user asked for is pending or running. The
+    /// periodic background refresh stays quiet so the footer does not flicker.
+    @Published private(set) var showsRefreshProgress = false
+    private var refreshRequestedDuringRefresh = false
     @Published private(set) var running: OperationRequest?
     @Published private(set) var entries: [ActivityEntry] =
         ActivityLogStore.load(ActivityEntry.self, from: ActivityLogStore.defaultURL)
@@ -50,14 +54,35 @@ final class AppModel: ObservableObject {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
-    func refresh() async {
-        guard refreshInFlight == nil, running == nil, !ruleBusy else { return }
+    enum RefreshTrigger { case automatic, user }
+
+    func refresh(_ trigger: RefreshTrigger = .automatic) async {
+        guard running == nil, !ruleBusy else { return }
+        if refreshInFlight != nil {
+            // A background refresh may have read the system before the user asked.
+            // Read once more when it finishes, and show progress until then.
+            if trigger == .user {
+                showsRefreshProgress = true
+                refreshRequestedDuringRefresh = true
+            }
+            return
+        }
         refreshing = true
-        let task = Task { await refreshState() }
+        showsRefreshProgress = trigger == .user
+        // Clear the state in the same main-actor step that ends the loop. Cleared
+        // after `await task.value` instead, a refresh the user asks for in between
+        // would see one in flight, ask for another read, and be dropped.
+        let task = Task {
+            repeat {
+                refreshRequestedDuringRefresh = false
+                await refreshState()
+            } while refreshRequestedDuringRefresh
+            refreshInFlight = nil
+            refreshing = false
+            showsRefreshProgress = false
+        }
         refreshInFlight = task
         await task.value
-        refreshInFlight = nil
-        refreshing = false
     }
 
     private func waitForRefresh() async {
