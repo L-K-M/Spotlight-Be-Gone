@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-public struct CommandResult: Sendable {
+public struct CommandResult: Codable, Sendable {
     public let status: Int32
     public let output: String
 
