@@ -56,6 +56,8 @@ private struct SidebarRow: View {
     let title: String
     let symbol: String
     let subtitle: String?
+    /// A volume's indexing state, drawn as a glyph before its subtitle.
+    let status: IndexingState?
     let active: Bool
     let shortcut: KeyEquivalent?
     let action: () -> Void
@@ -73,8 +75,11 @@ private struct SidebarRow: View {
                     Text(title).font(.system(size: 13, weight: active ? .semibold : .medium))
                         .lineLimit(subtitle == nil ? 1 : 2).truncationMode(.middle).minimumScaleFactor(0.9)
                     if let subtitle {
-                        Text(subtitle).font(.caption)
-                            .foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76))
+                        HStack(spacing: 5) {
+                            if let status { IndexingGlyph(state: status) }
+                            Text(subtitle).font(.caption)
+                        }
+                        .foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76))
                     }
                 }
                 Spacer(minLength: 0)
@@ -88,6 +93,8 @@ private struct SidebarRow: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .accessibilityAddTraits(active ? .isSelected : [])
+        // The tooltip shows a truncated volume name in full and a fixed page's shortcut.
+        .help(shortcut.map { "\(title) (⌘\($0.character))" } ?? title)
     }
 }
 
@@ -282,7 +289,7 @@ struct ContentView: View {
                         ForEach(snapshot.volumes) { volume in
                             navRow(.volume(volume.path), title: volume.name,
                                    symbol: volume.path == "/" ? "internaldrive" : "externaldrive",
-                                   subtitle: sidebarStatus(volume.indexing))
+                                   subtitle: sidebarStatus(volume.indexing), status: volume.indexing)
                         }
                     } else {
                         Text("Reading volumes…").font(.caption).foregroundStyle(.white.opacity(0.72)).padding(.leading, 12)
@@ -322,8 +329,9 @@ struct ContentView: View {
     }
 
     private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil,
-                        shortcut: KeyEquivalent? = nil) -> some View {
-        SidebarRow(title: title, symbol: symbol, subtitle: subtitle, active: page == destination, shortcut: shortcut) {
+                        status: IndexingState? = nil, shortcut: KeyEquivalent? = nil) -> some View {
+        SidebarRow(title: title, symbol: symbol, subtitle: subtitle, status: status,
+                   active: page == destination, shortcut: shortcut) {
             page = destination
         }
     }
@@ -352,5 +360,24 @@ struct ContentView: View {
             Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
+    }
+}
+
+/// A shape-coded indexing state that stays legible on the dark sidebar and the
+/// marigold selection alike: filled for on, a ring for off, a question mark for unknown.
+private struct IndexingGlyph: View {
+    let state: IndexingState
+
+    var body: some View {
+        Group {
+            switch state {
+            case .enabled: Circle().frame(width: 6, height: 6)
+            // With the Spotlight service off (`.serverOff`), nothing indexes the disk either.
+            case .disabled, .searchDisabled, .serverOff: Circle().strokeBorder(lineWidth: 1.2).frame(width: 7, height: 7)
+            case .unknown: Image(systemName: "questionmark").font(.system(size: 7, weight: .heavy))
+            }
+        }
+        .frame(width: 8)
+        .accessibilityHidden(true)
     }
 }

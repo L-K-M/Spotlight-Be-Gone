@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Volume rows in the sidebar mark their indexing state with a filled dot (on),
+  a ring (off) or a question mark (unknown), so the list scans at a glance. A
+  row's tooltip shows a long volume name in full and a fixed page's shortcut.
 - An optional menu bar item (Settings, off by default) with the live Spotlight
   Indexer CPU. While it is shown the app keeps running after its window is
   closed and measures every ten seconds in the background.
