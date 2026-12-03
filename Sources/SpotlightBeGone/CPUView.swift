@@ -39,7 +39,9 @@ struct CPUView: View {
     @ViewBuilder
     private var historyChart: some View {
         if let newest = monitor.history.last {
-            let start = newest.date.addingTimeInterval(-60)
+            // Grow the window with the first minute of history so a fresh chart is not mostly empty.
+            let span = max(6, min(60, newest.date.timeIntervalSince(monitor.history.first?.date ?? newest.date)))
+            let start = newest.date.addingTimeInterval(-span)
             let peak = monitor.history.map(\.indexerCPU).max() ?? 0
             let ceiling = [5.0, 10, 25, 50, 100].first(where: { $0 >= peak }) ?? (ceil(peak / 100) * 100)
             VStack(alignment: .leading, spacing: 8) {
@@ -57,9 +59,13 @@ struct CPUView: View {
                 .chartXScale(domain: start...newest.date)
                 .chartYScale(domain: 0...ceiling)
                 .chartXAxis {
-                    AxisMarks(values: [start, newest.date.addingTimeInterval(-30), newest.date]) { value in
+                    AxisMarks(values: [start, newest.date.addingTimeInterval(-span / 2), newest.date]) { value in
                         AxisTick()
-                        AxisValueLabel(format: .dateTime.minute(.twoDigits).second(.twoDigits))
+                        if let date = value.as(Date.self) {
+                            // Edge labels hang inward so the newest tick's label is not clipped.
+                            let anchor: UnitPoint = date == newest.date ? .topTrailing : date == start ? .topLeading : .top
+                            AxisValueLabel(anchor: anchor) { Text(ageLabel(newest.date.timeIntervalSince(date))) }
+                        }
                     }
                 }
                 .chartYAxis {
@@ -139,6 +145,12 @@ struct CPUView: View {
                 .accessibilityLabel("Manage indexing on \(volume.name)")
             }
         }
+    }
+
+    // Ages instead of clock times: a minute:second tick such as "24:00" reads as a time of day.
+    private func ageLabel(_ secondsAgo: TimeInterval) -> String {
+        let seconds = Int(secondsAgo.rounded())
+        return seconds == 0 ? "now" : "\u{2212}\(seconds) s"
     }
 
     private func percentage(_ value: Double?) -> String {
