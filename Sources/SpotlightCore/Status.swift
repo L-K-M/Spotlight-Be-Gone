@@ -10,20 +10,20 @@ public func spotlightIndexPaths(for path: String) -> [String] {
     return spotlightIndexRelativePaths(for: path).map { mount.appendingPathComponent($0).path }
 }
 
-public enum IndexingState: String, Sendable {
+public enum IndexingState: String, Codable, Sendable {
     case enabled = "Enabled"
     case disabled = "Disabled"
     case searchDisabled = "Indexing & search off"
     case unknown = "Unknown"
 }
 
-public enum StoreState: String, Sendable {
+public enum StoreState: String, Codable, Sendable {
     case present = "Present"
     case absent = "Absent"
     case unknown = "Unknown"
 }
 
-public struct Volume: Identifiable, Hashable, Sendable {
+public struct Volume: Identifiable, Hashable, Codable, Sendable {
     public let path: String
     public let name: String
     public let uuid: String?
