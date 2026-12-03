@@ -5,6 +5,7 @@ struct ServiceView: View {
     let service: ServiceInfo
     let unloadBlockedBySIP: Bool
     let request: (OperationKind) -> Void
+    let refresh: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -108,11 +109,9 @@ struct ServiceView: View {
         default:
             ActionRow(
                 title: "Service registration",
-                detail: "Refresh to check whether the service is loaded.",
-                button: "Unload…",
-                destructive: true
-            ) { request(.unloadService) }
-            .disabled(true)
+                detail: "The service state could not be read. Refresh to check again.",
+                button: "Refresh"
+            ) { refresh() }
         }
     }
 
@@ -135,11 +134,9 @@ struct ServiceView: View {
         default:
             ActionRow(
                 title: "Launch policy",
-                detail: "Refresh to check the current launch policy.",
-                button: "Disable…",
-                destructive: true
-            ) { request(.disableService) }
-            .disabled(true)
+                detail: "The launch policy could not be read. Refresh to check again.",
+                button: "Refresh"
+            ) { refresh() }
         }
     }
 }
