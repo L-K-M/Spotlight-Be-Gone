@@ -5,7 +5,7 @@ public func spotlightMount(for path: String) -> String {
         ? "/System/Volumes/Data" : path
 }
 
-public enum OperationKind: String, CaseIterable, Sendable {
+public enum OperationKind: String, CaseIterable, Codable, Sendable {
     case stopIndexing = "Turn off indexing"
     case startIndexing = "Turn on indexing"
     case stopSearching = "Disable Spotlight searches"
@@ -62,7 +62,7 @@ public enum OperationKind: String, CaseIterable, Sendable {
     }
 }
 
-public struct OperationRequest: Identifiable, Sendable {
+public struct OperationRequest: Identifiable, Codable, Sendable {
     public let id = UUID()
     public let kind: OperationKind
     public let volume: Volume?
@@ -193,7 +193,7 @@ private struct RequestError: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
-public enum OperationOutcome: String, Sendable {
+public enum OperationOutcome: String, Codable, Sendable {
     case verified = "Verified"
     case requested = "Rebuild requested"
     case unconfirmed = "Change unconfirmed"

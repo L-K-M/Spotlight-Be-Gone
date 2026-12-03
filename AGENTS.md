@@ -17,8 +17,8 @@ user-facing description of each action; keep it in step as behavior changes.
 
 ## Stack and layout
 
-- Swift 5.9+, SwiftUI, no third-party dependencies. The package manifest is
-  `Package.swift`; there is no Xcode project.
+- Swift 6 language mode (tools 6.0+), SwiftUI, no third-party dependencies. The
+  package manifest is `Package.swift`; there is no Xcode project.
 - `Sources/SpotlightCore`: the logic behind the UI, unit tested.
   - `CommandRunner.swift`: runs read-only probes with a fixed `PATH` and C
     locale under a deadline (10 s by default; a probe that macOS holds, as on
