@@ -15,7 +15,7 @@ The app reads system status on launch. Each change has a confirmation that shows
 
 ## Build from source
 
-Use macOS 14 or later with Xcode or the Swift 5.9+ command line tools.
+Use macOS 14 or later with Xcode 16 or the Swift 6.0+ command line tools. The package compiles in the Swift 6 language mode, so a data race is a build error.
 
 ```sh
 scripts/build.sh            # build dist/Spotlight Be Gone.app and show it in Finder
@@ -65,7 +65,7 @@ If macOS still denies the background check, expand **If removable-drive access s
 
 **System service** shows whether `com.apple.metadata.mds` is registered and running, its persistent launch policy, and System Integrity Protection status. **Unload** and **Load** control the current registration using `launchctl bootout` and `bootstrap`. **Disable** and **Enable** change the persistent launch policy. To restore a disabled and unloaded service, enable its launch policy, load it, and then turn indexing on for the volumes you want.
 
-macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state. If macOS explicitly refuses an unload because SIP is enabled, the log explains the refusal and the app disables further unload attempts for that session while SIP remains enabled. Per-volume indexing controls remain available. The action log lasts for the current app session.
+macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state. If macOS explicitly refuses an unload because SIP is enabled, the log explains the refusal and the app disables further unload attempts for that session while SIP remains enabled. Per-volume indexing controls remain available. The action log keeps the last 200 changes in `~/Library/Application Support/Spotlight Be Gone/Action Log.json`, so it survives a relaunch. The file stores the volume names and paths of those changes and nothing else; delete it to clear the log.
 
 ## References
 
