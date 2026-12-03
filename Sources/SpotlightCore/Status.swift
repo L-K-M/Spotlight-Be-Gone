@@ -14,6 +14,8 @@ public enum IndexingState: String, Codable, Sendable {
     case enabled = "Enabled"
     case disabled = "Disabled"
     case searchDisabled = "Indexing & search off"
+    // mdutil answers this for every volume while the metadata service is unloaded.
+    case serverOff = "Service off"
     case unknown = "Unknown"
 }
 
@@ -171,6 +173,7 @@ public enum StatusProbe {
         case "indexing enabled.", "indexing and searching enabled.": return (.enabled, detail)
         case "indexing disabled.": return (.disabled, detail)
         case "indexing and searching disabled.": return (.searchDisabled, detail)
+        case "spotlight server is disabled.": return (.serverOff, detail)
         default: return (.unknown, detail)
         }
     }
