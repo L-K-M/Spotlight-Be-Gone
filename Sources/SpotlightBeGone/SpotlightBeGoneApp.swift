@@ -12,7 +12,12 @@ struct SpotlightBeGoneApp: App {
         .defaultSize(width: 1020, height: 720)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .commands { CommandGroup(replacing: .newItem) { } }
+        .commands {
+            CommandGroup(replacing: .newItem) { }
+            CommandGroup(replacing: .help) {
+                Link("Spotlight Be Gone Help", destination: URL(string: "https://github.com/L-K-M/Spotlight-Be-Gone#readme")!)
+            }
+        }
     }
 }
 
