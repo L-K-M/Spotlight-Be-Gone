@@ -35,6 +35,28 @@ final class OperationTests: XCTestCase {
         }
     }
 
+    func testAdministratorPromptNamesTheActionAndTarget() {
+        let startup = Volume(path: "/", name: "Macintosh HD", uuid: diskID, indexing: .enabled,
+                             indexingDetail: "", store: .present)
+        XCTAssertEqual(OperationRequest(.stopIndexing, volume: startup).authorizationPrompt,
+                       "Spotlight Be Gone wants to turn off Spotlight indexing on “Macintosh HD”.")
+        XCTAssertEqual(OperationRequest(.unloadService).authorizationPrompt,
+                       "Spotlight Be Gone wants to unload the Spotlight metadata service for this Mac.")
+        for kind in OperationKind.allCases {
+            let volume = kind.mdutilFlags == nil ? nil : startup
+            let prompt = OperationRequest(kind, volume: volume).authorizationPrompt
+            XCTAssertTrue(prompt.hasPrefix("Spotlight Be Gone wants to "), prompt)
+            XCTAssertNotEqual(prompt, "Spotlight Be Gone wants to change a system setting.")
+        }
+    }
+
+    func testAdministratorPromptKeepsAVolumeNameOnOneBoundedLine() {
+        XCTAssertEqual(OperationRequest.displayName("Line\none\tand\u{7}bell"), "Line one and bell")
+        let long = OperationRequest.displayName(String(repeating: "x", count: 200))
+        XCTAssertEqual(long.count, 60)
+        XCTAssertTrue(long.hasSuffix("…"))
+    }
+
     func testExternalVolumeSelectionAcceptsOnlyTheSelectedMount() {
         let target = "/Volumes/Léa’s backup"
         XCTAssertTrue(VolumeAccess.matches(URL(fileURLWithPath: target), path: target))

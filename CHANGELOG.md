@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refresh happened to be running. The action waits for that refresh to finish,
   so the refresh cannot publish a stale snapshot over the action's result.
 
+### Changed
+
+- The macOS administrator dialog for service and startup-disk changes says
+  what it authorizes, such as "Spotlight Be Gone wants to turn off Spotlight
+  indexing on “Macintosh HD”.", instead of "wants to change a system setting".
+
 ### Added
 
 - The action log keeps the last 200 changes across relaunches in
