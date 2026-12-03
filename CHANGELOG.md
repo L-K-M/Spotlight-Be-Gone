@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
