@@ -236,6 +236,7 @@ struct ContentView: View {
         let events = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
                       NSWorkspace.didRenameVolumeNotification].map { center.publisher(for: $0) }
         return Publishers.MergeMany(events).debounce(for: .seconds(1), scheduler: RunLoop.main).eraseToAnyPublisher()
+    }
 
     private var diagnosticReport: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
