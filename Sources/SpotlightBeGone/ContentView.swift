@@ -112,7 +112,7 @@ struct ContentView: View {
                         case .cpu:
                             CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
                         case .log:
-                            LogView(entries: model.entries)
+                            LogView(entries: model.entries, report: diagnosticReport)
                         case .remembered:
                             RememberedDrivesView(rules: model.rules, volumes: model.snapshot?.volumes,
                                                  error: model.ruleError, busy: model.ruleBusy || model.running != nil) {
@@ -236,6 +236,15 @@ struct ContentView: View {
         let events = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
                       NSWorkspace.didRenameVolumeNotification].map { center.publisher(for: $0) }
         return Publishers.MergeMany(events).debounce(for: .seconds(1), scheduler: RunLoop.main).eraseToAnyPublisher()
+
+    private var diagnosticReport: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        return DiagnosticReport.text(
+            snapshot: model.snapshot, rules: model.rules, sample: cpu.history.last,
+            versions: .init(app: build.map { "\(version) (\($0))" } ?? version,
+                            system: "\(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"))
     }
 
     private func rule(for volume: Volume) -> RememberedDrive? {

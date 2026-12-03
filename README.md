@@ -70,6 +70,8 @@ If macOS still denies the background check, expand **If removable-drive access s
 
 macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state; the check repeats for up to three seconds before a change is reported as **Change unconfirmed**, since macOS can take a moment to apply it. If macOS explicitly refuses an unload because SIP is enabled, the log explains the refusal and the app disables further unload attempts for that session while SIP remains enabled. Per-volume indexing controls remain available. The action log keeps the last 200 changes in `~/Library/Application Support/Spotlight Be Gone/Action Log.json`, so it survives a relaunch. The file stores the volume names and paths of those changes and nothing else; delete it to clear the log.
 
+**Copy diagnostic report** at the top of the **Action log** page puts the current read-only status on the clipboard as text for a bug report: the app and macOS versions, the service state, the latest CPU sample, each volume's name, path and indexing policy, and the remembered drives. Volume identifiers are not included.
+
 ## References
 
 Command behavior was checked against the installed `man mdutil` and `man launchctl` on macOS 27.2.1. Apple's guides describe Spotlight Privacy, rebuilding, and the restrictions enforced by SIP. [Spotlight Privacy](https://support.apple.com/guide/mac-help/mchl1bb43b84/mac) · [Rebuild the Spotlight index](https://support.apple.com/en-us/102321) · [System Integrity Protection](https://support.apple.com/guide/security/secb7ea06b49/web)
