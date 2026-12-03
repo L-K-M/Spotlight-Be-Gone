@@ -44,6 +44,11 @@ final class AppModel: ObservableObject {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
+    func clearLog() {
+        entries.removeAll()
+        notice = nil
+    }
+
     func refresh() async {
         guard !refreshing, running == nil, !ruleBusy else { return }
         refreshing = true
