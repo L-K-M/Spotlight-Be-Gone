@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
 - **Remembered drives** keeps listing the healthy rules when one saved rule is
   unreadable or has an unexpected format. The problem is shown on that rule,
   which can still be forgotten. Earlier, one such file hid every rule.
