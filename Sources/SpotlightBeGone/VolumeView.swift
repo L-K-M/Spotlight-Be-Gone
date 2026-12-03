@@ -89,11 +89,23 @@ struct VolumeView: View {
                     }
                     if volume.store == .unknown { Text("The directory could not be checked with current permissions.") }
                     if let uuid = volume.uuid { Text("Volume ID   \(uuid)") }
+                    if let settings = URL(string: "x-apple.systempreferences:com.apple.Spotlight-Settings.extension") {
+                        Link("Open Siri & Spotlight settings…", destination: settings)
+                            .font(.system(.caption, design: .monospaced))
+                    }
                 }.font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
         }
-        .task(id: target) { await measureSize(authorized: false) }
+        .task(id: target) {
+            // No index directory means there is nothing to measure; skip the du walk.
+            if volume.store == .absent {
+                measuredTarget = target
+                size = .absent
+            } else {
+                await measureSize(authorized: false)
+            }
+        }
     }
 
     private var indexSizeRow: some View {

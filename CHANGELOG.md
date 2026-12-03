@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Sidebar pages have keyboard shortcuts (⌘1–⌘4), volume rows show a colored
+  indexing-status dot, the sidebar footer shows the app version, and the
+  window restores its previous size and position.
+- The action log has **Copy log** (session entries as text on the clipboard)
+  and **Clear**.
+- Volume pages link to **Siri & Spotlight** in System Settings, and skip the
+  index-size scan entirely when the volume has no index directory.
+
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
@@ -50,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its deadline instead of stalling the refresh.
 - A pest-control look: a screen-printed badge, theme colours and a new app
   icon.
+
+### Changed
+
+- Destructive action buttons (Remove, Unload, Disable) now use a bordered
+  style with a red tint instead of plain red text, so they stay readable next
+  to genuinely disabled buttons.
 - `scripts/build.sh` (including `--install`) and `scripts/release.sh` over the
   shared lkm-build and lkm-release engines; CI; a tag-triggered release
   workflow that publishes universal (Apple silicon and Intel) zip and disk

@@ -37,7 +37,7 @@ struct ContentView: View {
                         case .cpu:
                             CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
                         case .log:
-                            LogView(entries: model.entries)
+                            LogView(entries: model.entries) { model.clearLog() }
                         case .remembered:
                             RememberedDrivesView(rules: model.rules, volumes: model.snapshot?.volumes,
                                                  error: model.ruleError, busy: model.ruleBusy || model.running != nil) {
@@ -156,27 +156,35 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     sectionTitle("Monitor")
-                    navRow(.cpu, title: "CPU activity", symbol: "waveform.path.ecg")
-                    navRow(.service, title: "System service", symbol: "gearshape.2")
+                    navRow(.cpu, title: "CPU activity", symbol: "waveform.path.ecg", shortcut: "1")
+                    navRow(.service, title: "System service", symbol: "gearshape.2", shortcut: "2")
                     sectionTitle("Volumes").padding(.top, 19)
                     if let snapshot = model.snapshot {
                         ForEach(snapshot.volumes) { volume in
                             navRow(.volume(volume.path), title: volume.name,
                                    symbol: volume.path == "/" ? "internaldrive" : "externaldrive",
-                                   subtitle: sidebarStatus(volume.indexing))
+                                   subtitle: sidebarStatus(volume.indexing), dot: sidebarDot(volume.indexing))
                         }
                     } else {
                         Text("Reading volumes…").font(.caption).foregroundStyle(.white.opacity(0.72)).padding(.leading, 12)
                     }
-                    navRow(.remembered, title: "Remembered drives", symbol: "bookmark")
+                    navRow(.remembered, title: "Remembered drives", symbol: "bookmark", shortcut: "3")
                     sectionTitle("History").padding(.top, 19)
-                    navRow(.log, title: "Action log", symbol: "clock.arrow.circlepath")
+                    navRow(.log, title: "Action log", symbol: "clock.arrow.circlepath", shortcut: "4")
                 }.padding(.horizontal, 10)
             }
-            HStack(spacing: 7) {
-                Image(systemName: "desktopcomputer")
-                let version = ProcessInfo.processInfo.operatingSystemVersion
-                Text("macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
+                    Image(systemName: "desktopcomputer")
+                    let version = ProcessInfo.processInfo.operatingSystemVersion
+                    Text("macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+                }
+                if let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                    HStack(spacing: 7) {
+                        Image(systemName: "ladybug")
+                        Text("Spotlight Be Gone \(appVersion)")
+                    }
+                }
             }.font(.caption).foregroundStyle(.white.opacity(0.7)).padding(.horizontal, 22).padding(.vertical, 16)
         }
         .frame(width: 214).frame(maxHeight: .infinity, alignment: .topLeading)
@@ -199,9 +207,18 @@ struct ContentView: View {
         }
     }
 
-    private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil) -> some View {
+    private func sidebarDot(_ state: IndexingState) -> Color {
+        switch state {
+        case .enabled: return .leaf
+        case .disabled, .searchDisabled: return .marigold
+        case .unknown: return .gray
+        }
+    }
+
+    private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil,
+                        shortcut: KeyEquivalent? = nil, dot: Color? = nil) -> some View {
         let active = page == destination
-        return Button {
+        let row = Button {
             page = destination
         } label: {
             HStack(spacing: 10) {
@@ -211,12 +228,19 @@ struct ContentView: View {
                     if let subtitle { Text(subtitle).font(.caption).foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76)) }
                 }
                 Spacer(minLength: 0)
+                if let dot { Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true) }
             }
             .foregroundStyle(active ? Color.evergreen : Color.fieldPaper)
             .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
             .background(active ? Color.marigold : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+        return withShortcut(row, shortcut)
+    }
+
+    @ViewBuilder
+    private func withShortcut<V: View>(_ view: V, _ shortcut: KeyEquivalent?) -> some View {
+        if let shortcut { view.keyboardShortcut(shortcut) } else { view }
     }
 
     private var loading: some View {

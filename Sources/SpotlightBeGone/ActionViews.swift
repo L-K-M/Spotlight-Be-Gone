@@ -83,10 +83,20 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
+    let onClear: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             PageHeader(symbol: "clock.arrow.circlepath", title: "Action log", subtitle: "Commands and results from this session.")
+            if !entries.isEmpty {
+                HStack(spacing: 10) {
+                    Spacer()
+                    Button { copyLog() } label: { Label("Copy log", systemImage: "doc.on.doc") }
+                        .buttonStyle(.bordered).accessibilityLabel("Copy action log to the clipboard")
+                    Button(role: .destructive) { onClear() } label: { Label("Clear", systemImage: "trash") }
+                        .buttonStyle(.bordered).accessibilityLabel("Clear the action log")
+                }
+            }
             if entries.isEmpty {
                 ContentUnavailableView("No actions yet", systemImage: "list.bullet.rectangle",
                                        description: Text("Volume and service changes will appear here."))
@@ -113,5 +123,19 @@ struct LogView: View {
                 }.padding(16).background(Color.cardFill, in: RoundedRectangle(cornerRadius: 12))
             }
         }
+    }
+
+    private func copyLog() {
+        NSPasteboard.general.setString(logText, forType: .string)
+    }
+
+    private var logText: String {
+        entries.map { entry in
+            """
+            \(entry.date.formatted(date: .omitted, time: .standard)) · \(entry.request.kind.rawValue) · \(entry.request.targetName) · \(entry.outcome.rawValue)
+              \(entry.request.preview)
+              \(entry.explanation)
+            """
+        }.joined(separator: "\n\n")
     }
 }
