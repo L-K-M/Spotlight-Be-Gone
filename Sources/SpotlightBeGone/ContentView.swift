@@ -45,7 +45,7 @@ struct ContentView: View {
                             }
                         case .service:
                             if let service = model.snapshot?.service {
-                                ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = .operation(OperationRequest($0)) }
+                                ServiceView(service: service, monitor: cpu, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = .operation(OperationRequest($0)) }
                                     .disabled(model.running != nil || model.ruleBusy)
                             } else { loading }
                         case .volume(let path):

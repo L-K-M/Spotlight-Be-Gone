@@ -15,12 +15,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- One unreadable line in the process list no longer blanks the CPU cards and
+  process table for that sample.
 - **Remembered drives** keeps listing the healthy rules when one saved rule is
   unreadable or has an unexpected format. The problem is shown on that rule,
   which can still be forgotten. Earlier, one such file hid every rule.
 - A confirmed change no longer disappears silently when the periodic status
   refresh happened to be running. The action waits for that refresh to finish,
   so the refresh cannot publish a stale snapshot over the action's result.
+
+### Changed
+
+- **CPU activity** now measures the CPU time each Spotlight process used in
+  every three-second interval, as Activity Monitor does. It previously showed
+  `ps`'s `%cpu`, a decaying average over up to a minute, so readings kept
+  showing load long after indexing stopped and smeared short bursts.
+  **System service** shows the same live worker reading, and the status
+  refresh no longer runs its own `ps` every 15 seconds.
 
 ### Added
 
