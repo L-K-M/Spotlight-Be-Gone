@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sweep** turns indexing off on every enabled volume in one pass from the
+  CPU activity view. Each disk runs the same guarded, verified
+  `mdutil -i off` as a single action, results are recorded in the action log,
+  and the footer tracks progress while the sweep runs.
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
