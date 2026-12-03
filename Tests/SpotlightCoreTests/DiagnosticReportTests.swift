@@ -13,10 +13,10 @@ final class DiagnosticReportTests: XCTestCase {
         let service = ServiceInfo(runtime: "Running", pid: 410, override: "System default", sip: "Enabled",
                                   detail: "launchctl reported state “running”.")
         let snapshot = Snapshot(volumes: [volume, unreadable], service: service, date: now)
-        let sample = try! CPUSample.parse(.init(status: 0, output: """
-            80.1 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared
-            2.5 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds
-            """), at: now)
+        let sample = CPUSample(date: now, families: [
+            CPUFamily(name: CPUSample.indexerName, count: 1, percent: 80.1),
+            CPUFamily(name: "mds", count: 1, percent: 2.5),
+        ])
         let rule = RememberedDrive(id: UUID(), name: "Archive", loaded: false, lastExitStatus: 77, requiresApproval: false,
                                    usesDriveMonitor: true)
 
@@ -40,7 +40,7 @@ final class DiagnosticReportTests: XCTestCase {
         XCTAssertTrue(empty.contains("  No volumes have been read yet."))
         XCTAssertTrue(empty.contains("Remembered drives\n  None\n"))
 
-        let sample = try! CPUSample.parse(.init(status: 0, output: "0.0 /usr/bin/true"))
+        let sample = CPUSample(date: Date(), families: [])
         let snapshot = Snapshot(volumes: [], service: ServiceInfo(runtime: "Unknown", pid: nil, override: "Unknown",
                                                                   sip: "Unknown", detail: ""), date: Date())
         let report = DiagnosticReport.text(snapshot: snapshot, rules: [], sample: sample, versions: versions)
