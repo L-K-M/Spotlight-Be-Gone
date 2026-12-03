@@ -135,14 +135,21 @@ final class AppModel: ObservableObject {
         // The in-memory log still covers this session if the file cannot be written.
         try? ActivityLogStore.save(entries, to: ActivityLogStore.defaultURL)
         notice = entry
-        if remember, request.kind == .stopIndexing, outcome == .verified, let volume = request.volume {
-            do { try await IndexingRules.remember(volume) }
-            catch { recordRuleError(error, context: "Indexing was turned off, but the rule could not be saved.") }
+        switch request.rememberFollowUp(requested: remember, outcome: outcome) {
+        case .install:
+            if let volume = request.volume {
+                do { try await IndexingRules.remember(volume) }
+                catch { recordRuleError(error, context: "Indexing was turned off, but the rule could not be saved.") }
+            }
             await refreshState()
-        } else if removedRule {
+        case .skipped(let reason):
+            // The user asked to remember this drive. Never drop that silently.
+            ruleActionError = reason
+            ruleError = reason
+        case .none where removedRule:
             if outcome != .verified { ruleActionError = "The saved rule was removed. Turning indexing on was not verified." }
             await refreshState()
-        } else {
+        case .none:
             ruleError = nil
         }
     }

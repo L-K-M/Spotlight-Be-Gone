@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When **Keep indexing off after restart or reconnect** was checked but turning
+  indexing off failed or could not be confirmed, the drive was silently not
+  remembered. The app now says so and how to remember it later.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
