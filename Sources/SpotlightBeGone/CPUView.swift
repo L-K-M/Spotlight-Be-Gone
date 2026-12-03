@@ -185,37 +185,48 @@ private struct ShareBar: View {
 
 @MainActor
 final class CPUMonitor: ObservableObject {
-    private static let interval: TimeInterval = 3
+    private static let visibleInterval: TimeInterval = 3
+    private static let backgroundInterval: TimeInterval = 10
     private static let window: TimeInterval = 60
 
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
-    // Each sample is the CPU used since this table was read. After a pause that is
-    // longer than two sampling intervals, as when the window was hidden, the table
-    // is too old to describe the present and the next reading only resets it.
-    private var baseline: (processes: [ProcessCPUTime], date: Date)?
+    // Each sample is the CPU used since this table was read. After two intervals of
+    // the cadence it was read at, as when the window stays hidden, the table is too
+    // old to describe the present and the next reading only resets it.
+    private var baseline: (processes: [ProcessCPUTime], date: Date, cadence: TimeInterval)?
+    private var lastSample: Date?
 
-    func sampleWhileWindowOpen() async {
-        let clock = ContinuousClock()
-        while !Task.isCancelled {
-            let nextSample = clock.now.advanced(by: .seconds(Self.interval))
-            let windowVisible = NSApp.windows.contains { window in
-                window.isVisible && !window.isMiniaturized && window.canBecomeMain && window.level == .normal
-            }
-            if !NSApp.isHidden && windowVisible {
-                await recordSample()
-            }
-            do { try await clock.sleep(until: nextSample) } catch { return }
+    private static var windowVisible: Bool {
+        !NSApp.isHidden && NSApp.windows.contains { window in
+            window.isVisible && !window.isMiniaturized && window.canBecomeMain && window.level == .normal
         }
     }
 
-    private func recordSample() async {
+    /// Measures every three seconds while the window is visible. With the menu bar
+    /// extra on and the window closed, every ten seconds, which is enough for a glance.
+    func run(samplingInBackground: @escaping @MainActor () -> Bool) async {
+        let clock = ContinuousClock()
+        while !Task.isCancelled {
+            let nextTick = clock.now.advanced(by: .seconds(Self.visibleInterval))
+            let visible = Self.windowVisible
+            let backgroundDue = lastSample.map { Date().timeIntervalSince($0) >= Self.backgroundInterval } ?? true
+            if visible || (backgroundDue && samplingInBackground()) {
+                await recordSample(visible: visible)
+            }
+            do { try await clock.sleep(until: nextTick) } catch { return }
+        }
+    }
+
+    private func recordSample(visible: Bool) async {
+        let cadence = visible ? Self.visibleInterval : Self.backgroundInterval
         do {
             let processes = try await ProcessCPUReader.read()
             guard !Task.isCancelled else { return }
             let now = Date()
-            defer { baseline = (processes, now) }
-            if let baseline, now.timeIntervalSince(baseline.date) <= 2 * Self.interval {
+            lastSample = now
+            defer { baseline = (processes, now, cadence) }
+            if let baseline, now.timeIntervalSince(baseline.date) <= 2 * baseline.cadence {
                 let sample = CPUSample.delta(from: baseline.processes, to: processes,
                                              over: now.timeIntervalSince(baseline.date), at: now)
                 history.removeAll { now.timeIntervalSince($0.date) > Self.window }
