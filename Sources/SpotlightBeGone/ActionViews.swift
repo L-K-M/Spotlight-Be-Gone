@@ -81,6 +81,41 @@ struct ConfirmView: View {
     }
 }
 
+struct SweepConfirmView: View {
+    let volumes: [Volume]
+    let busy: Bool
+    let cancel: () -> Void
+    let apply: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "ladybug.fill").font(.largeTitle).foregroundStyle(.red)
+            Text("Turn off indexing on all \(volumes.count) volumes?").font(.title2.bold())
+            Text("Each volume gets its own guarded, verified \u{201C}mdutil -i off\u{201D}. Finder and apps that use Spotlight may return incomplete results on these disks.")
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(volumes) { volume in
+                    Label(volume.name, systemImage: volume.path == "/" ? "internaldrive" : "externaldrive")
+                        .font(.callout)
+                }
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+            Text("A non-startup disk may ask for file access and administrator approval once per session. Every volume is logged and verified in the action log.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button("Turn off all") {
+                    apply()
+                }
+                .buttonStyle(.borderedProminent).tint(.red)
+                .disabled(busy)
+            }
+        }.padding(24).frame(width: 440)
+    }
+}
+
 struct LogView: View {
     let entries: [ActivityEntry]
 

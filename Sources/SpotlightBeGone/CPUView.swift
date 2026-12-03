@@ -6,6 +6,7 @@ import SwiftUI
 struct CPUView: View {
     @ObservedObject var monitor: CPUMonitor
     let snapshot: Snapshot?
+    let requestSweep: ([Volume]) -> Void
     let selectVolume: (Volume) -> Void
 
     private var latest: CPUSample? { monitor.error == nil ? monitor.history.last : nil }
@@ -134,6 +135,21 @@ struct CPUView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Manage indexing on \(volume.name)")
+            }
+            if enabled.count > 1 {
+                Divider()
+                Button {
+                    requestSweep(enabled)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "ladybug.fill").foregroundStyle(.red)
+                        Text("Turn off indexing on all \(enabled.count) volumes…")
+                        Spacer()
+                    }
+                    .padding(14).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Turn off indexing on all enabled volumes")
             }
         }
     }

@@ -10,12 +10,14 @@ private enum PendingChange: Identifiable {
     case operation(OperationRequest)
     case remember(Volume)
     case forget(RememberedDrive)
+    case sweep([Volume])
 
     var id: String {
         switch self {
         case .operation(let request): return request.id.uuidString
         case .remember(let volume): return "remember/" + (volume.uuid ?? volume.path)
         case .forget(let rule): return "forget/" + rule.id.uuidString
+        case .sweep(let volumes): return "sweep/" + volumes.map(\.path).joined(separator: "|")
         }
     }
 }
@@ -35,18 +37,19 @@ struct ContentView: View {
                     Group {
                         switch page {
                         case .cpu:
-                            CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
+                            CPUView(monitor: cpu, snapshot: model.snapshot,
+                                    requestSweep: { pending = .sweep($0) }) { page = .volume($0.path) }
                         case .log:
                             LogView(entries: model.entries)
                         case .remembered:
                             RememberedDrivesView(rules: model.rules, volumes: model.snapshot?.volumes,
-                                                 error: model.ruleError, busy: model.ruleBusy || model.running != nil) {
+                                                 error: model.ruleError, busy: model.busy) {
                                 pending = .forget($0)
                             }
                         case .service:
                             if let service = model.snapshot?.service {
                                 ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = .operation(OperationRequest($0)) }
-                                    .disabled(model.running != nil || model.ruleBusy)
+                                    .disabled(model.busy)
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
@@ -55,7 +58,7 @@ struct ContentView: View {
                                            manageRules: { page = .remembered }) { kind, size in
                                     pending = .operation(OperationRequest(kind, volume: volume, indexSize: size))
                                 }
-                                .disabled(model.running != nil || model.ruleBusy)
+                                .disabled(model.busy)
                             } else if model.snapshot == nil { loading }
                             else { ContentUnavailableView("Volume disconnected", systemImage: "externaldrive.badge.xmark") }
                         }
@@ -93,7 +96,7 @@ struct ContentView: View {
         }
         .tint(.leaf)
         .sheet(item: $pending) { change in
-            let busy = model.refreshing || model.running != nil || model.ruleBusy
+            let busy = model.busy
             switch change {
             case .operation(let request):
                 ConfirmView(request: request, managed: request.volume.flatMap(rule(for:)) != nil, busy: busy) {
@@ -115,6 +118,13 @@ struct ContentView: View {
                 } apply: {
                     pending = nil
                     Task { await model.forget(rule.id) }
+                }
+            case .sweep(let volumes):
+                SweepConfirmView(volumes: volumes, busy: busy) {
+                    pending = nil
+                } apply: {
+                    pending = nil
+                    Task { await model.sweep(volumes) }
                 }
             }
         }
@@ -225,18 +235,19 @@ struct ContentView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            if model.refreshing || model.running != nil || model.ruleBusy {
+            if model.busy {
                 ProgressView().controlSize(.mini)
             } else {
                 Image(systemName: "clock").foregroundStyle(.secondary)
             }
             if let running = model.running { Text("\(running.kind.rawValue) · \(running.targetName)…") }
+            else if let sweep = model.sweeping { Text("Turning off indexing… \(sweep.done) of \(sweep.total) volumes") }
             else if model.ruleBusy { Text("Updating remembered drives…") }
             else if let snapshot = model.snapshot { Text("Status checked \(snapshot.date.formatted(date: .omitted, time: .standard))") }
             else { Text("Reading system status…") }
             Spacer()
             Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
+                .keyboardShortcut("r").disabled(model.busy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
     }
 }

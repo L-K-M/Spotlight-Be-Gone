@@ -38,14 +38,17 @@ final class AppModel: ObservableObject {
     @Published private(set) var rules: [RememberedDrive] = []
     @Published private(set) var ruleBusy = false
     @Published private(set) var ruleError: String?
+    @Published private(set) var sweeping: (done: Int, total: Int)?
     private var ruleActionError: String?
 
     var unloadBlockedBySIP: Bool {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
+    var busy: Bool { refreshing || running != nil || ruleBusy || sweeping != nil }
+
     func refresh() async {
-        guard !refreshing, running == nil, !ruleBusy else { return }
+        guard !busy else { return }
         refreshing = true
         defer { refreshing = false }
         await refreshState()
@@ -78,7 +81,7 @@ final class AppModel: ObservableObject {
     }
 
     private func changeRule(_ change: () async throws -> Void) async {
-        guard running == nil, !refreshing, !ruleBusy else { return }
+        guard !busy else { return }
         ruleBusy = true
         defer { ruleBusy = false }
         ruleActionError = nil
@@ -87,8 +90,31 @@ final class AppModel: ObservableObject {
         await refreshState()
     }
 
+    // Turn off indexing on every enabled volume in one pass. Each volume goes
+    // through the same guarded, verified path as a single action, so a disk may
+    // ask for file access or administrator approval once per session.
+    func sweep(_ volumes: [Volume]) async {
+        let targets = volumes.filter { $0.indexing == .enabled }
+        guard !busy, !targets.isEmpty else { return }
+        sweeping = (0, targets.count)
+        defer { sweeping = nil }
+        for (index, volume) in targets.enumerated() {
+            sweeping = (index, targets.count)
+            let request = OperationRequest(.stopIndexing, volume: volume)
+            let result = await request.run()
+            let observed = await StatusProbe.read()
+            snapshot = observed
+            let outcome = request.outcome(for: result, snapshot: observed)
+            let entry = ActivityEntry(request: request, outcome: outcome, result: result)
+            entries.insert(entry, at: 0)
+            notice = entry
+        }
+        sweeping = (targets.count, targets.count)
+        await refreshState()
+    }
+
     func apply(_ request: OperationRequest, remember: Bool) async {
-        guard running == nil, !refreshing, !ruleBusy else { return }
+        guard !busy else { return }
         if request.kind == .unloadService && unloadBlockedBySIP { return }
         running = request
         defer { running = nil }
