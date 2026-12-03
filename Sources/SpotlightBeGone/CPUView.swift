@@ -82,7 +82,9 @@ struct CPUView: View {
                 .accessibilityLabel("Spotlight Indexer CPU history")
 
                 if let error = monitor.error {
-                    Text(error).foregroundStyle(.secondary)
+                    // "Now" marks the newest sample. Keep its time visible when sampling fails.
+                    Text("\(error) The chart ends at the last sample, taken at \(newest.date.formatted(date: .omitted, time: .standard)).")
+                        .foregroundStyle(.secondary)
                 } else {
                     Text("Latest sample at \(newest.date.formatted(date: .omitted, time: .standard))")
                         .foregroundStyle(.secondary)
