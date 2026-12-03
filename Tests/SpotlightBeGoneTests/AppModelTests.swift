@@ -36,4 +36,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(ActivityLogStore.load(ActivityEntry.self, from: log).count, 1, "The entry is saved to the given log.")
         await refresh.value
     }
+
+    func testAnActionClaimsItsTurnBeforeWaitingForARefresh() async {
+        let model = AppModel(logURL: log)
+        let refresh = Task { await model.refresh() }
+        for _ in 0..<1000 where !model.refreshing { await Task.yield() }
+        XCTAssertTrue(model.refreshing, "The background refresh should be running.")
+
+        let action = Task { await model.apply(harmless, remember: false) }
+        for _ in 0..<1000 where model.running == nil { await Task.yield() }
+        // Claimed while the refresh still runs, so no new refresh can start between
+        // the end of the wait and the change.
+        XCTAssertNotNil(model.running, "The action should claim its turn at once.")
+        XCTAssertTrue(model.refreshing, "The action should claim its turn before the refresh ends.")
+
+        await action.value
+        await refresh.value
+        XCTAssertNil(model.running)
+        XCTAssertEqual(model.entries.count, 1)
+    }
 }
