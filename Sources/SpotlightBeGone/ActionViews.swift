@@ -30,6 +30,11 @@ struct ConfirmView: View {
     let apply: (Bool) -> Void
     @State private var remember = true
 
+    // The saved rule is offered only where the monitor could find the disk again.
+    private var offersRule: Bool {
+        request.kind == .stopIndexing && !managed && request.volume.map(IndexingRules.canRemember) == true
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(Color.leaf)
@@ -48,7 +53,7 @@ struct ConfirmView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-            if request.kind == .stopIndexing && !managed && request.volume != nil {
+            if offersRule {
                 VStack(alignment: .leading, spacing: 5) {
                     Toggle("Keep indexing off after restart or reconnect", isOn: $remember)
                         .toggleStyle(.checkbox)
@@ -72,7 +77,7 @@ struct ConfirmView: View {
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Button(request.kind.rawValue) {
-                    apply(request.kind == .stopIndexing && request.volume != nil && !managed && remember)
+                    apply(offersRule && remember)
                 }
                     .buttonStyle(.borderedProminent).tint(request.kind.destructive ? .red : .leaf)
                     .disabled(busy)
@@ -83,6 +88,8 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
+    let report: String
+    @State private var copied = false
 
     // Entries survive relaunches, so an older one needs its day as well as its time.
     private static func timestamp(_ date: Date) -> String {
@@ -95,6 +102,22 @@ struct LogView: View {
         VStack(alignment: .leading, spacing: 24) {
             PageHeader(symbol: "clock.arrow.circlepath", title: "Action log",
                        subtitle: "The last \(ActivityLogStore.limit) changes on this Mac, newest first.")
+            HStack(spacing: 10) {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(report, forType: .string)
+                    copied = true
+                } label: {
+                    Label("Copy diagnostic report", systemImage: "doc.on.doc")
+                }
+                .help("Copy the current status as text for a bug report. Volume identifiers are not included.")
+                if copied { Text("Copied").foregroundStyle(.secondary) }
+            }
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { copied = false }
+            }
             if entries.isEmpty {
                 ContentUnavailableView("No actions yet", systemImage: "list.bullet.rectangle",
                                        description: Text("Volume and service changes will appear here."))

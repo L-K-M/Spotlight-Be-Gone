@@ -125,7 +125,9 @@ final class AppModel: ObservableObject {
             }
         }
         let result = await request.run()
-        let observed = await StatusProbe.read()
+        let observed = await SettlingRead.snapshot(until: { request.outcome(for: result, snapshot: $0) != .unconfirmed }) {
+            await StatusProbe.read()
+        }
         snapshot = observed
         let outcome = request.outcome(for: result, snapshot: observed)
         let entry = ActivityEntry(request: request, outcome: outcome, result: result)
