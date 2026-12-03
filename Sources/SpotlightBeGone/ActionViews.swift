@@ -84,9 +84,17 @@ struct ConfirmView: View {
 struct LogView: View {
     let entries: [ActivityEntry]
 
+    // Entries survive relaunches, so an older one needs its day as well as its time.
+    private static func timestamp(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date)
+            ? date.formatted(date: .omitted, time: .standard)
+            : date.formatted(date: .abbreviated, time: .shortened)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            PageHeader(symbol: "clock.arrow.circlepath", title: "Action log", subtitle: "Commands and results from this session.")
+            PageHeader(symbol: "clock.arrow.circlepath", title: "Action log",
+                       subtitle: "The last \(ActivityLogStore.limit) changes on this Mac, newest first.")
             if entries.isEmpty {
                 ContentUnavailableView("No actions yet", systemImage: "list.bullet.rectangle",
                                        description: Text("Volume and service changes will appear here."))
@@ -98,7 +106,7 @@ struct LogView: View {
                         Label(entry.outcome.rawValue, systemImage: entry.outcome.symbol)
                             .font(.callout.weight(.semibold)).foregroundStyle(entry.outcome.color)
                         Spacer()
-                        Text(entry.date, style: .time).font(.caption).foregroundStyle(.secondary)
+                        Text(Self.timestamp(entry.date)).font(.caption).foregroundStyle(.secondary)
                     }
                     Text("\(entry.request.kind.rawValue) · \(entry.request.targetName)").font(.headline)
                     Text(entry.explanation).font(.callout).textSelection(.enabled)
