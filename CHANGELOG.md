@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CPU page subtitle no longer names App Tamer; the README keeps that
+  reference.
 - The package compiles in the Swift 6 language mode, so a data race is a build
   error for every target. Building from source now needs Swift 6.0 or later
   (Xcode 16); the app still runs on macOS 14 or later.
@@ -24,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The CPU page's pest-control badge reacts to Spotlight: the cockroach
+  scurries briefly after each sample while the indexer has been busy over the
+  last few seconds, rests while it is quiet, and lies belly up under a
+  "BE GONE" stamp once no visible disk has indexing on. The header line says which. It respects Reduce Motion and
+  animates only in short bursts, so the mascot itself stays cheap.
 - The action log keeps the last 200 changes across relaunches in
   `~/Library/Application Support/Spotlight Be Gone/Action Log.json`.
 - **Remembered drives** saves an indexing-off rule for each selected volume

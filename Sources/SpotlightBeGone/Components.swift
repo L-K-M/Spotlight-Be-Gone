@@ -1,3 +1,4 @@
+import SpotlightCore
 import SwiftUI
 
 extension Color {
@@ -43,6 +44,8 @@ struct PageHeader: View {
     let title: String
     let subtitle: String
     var showsMascot = false
+    var mood: PestMood = .resting
+    var moodPulse: Date?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -62,7 +65,7 @@ struct PageHeader: View {
             }
             if showsMascot {
                 Spacer(minLength: 2)
-                PestBadge().frame(width: 136, height: 78)
+                PestBadge(mood: mood, pulse: moodPulse).frame(width: 136, height: 78)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
