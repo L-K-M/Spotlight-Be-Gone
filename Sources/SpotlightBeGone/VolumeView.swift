@@ -4,6 +4,8 @@ import SpotlightCore
 struct VolumeView: View {
     let volume: Volume
     let rule: RememberedDrive?
+    // Owned by ContentView, so a measurement outlives this page.
+    @ObservedObject var sizes: IndexSizeCache
     let remember: () -> Void
     let manageRules: () -> Void
     let request: (OperationKind, IndexSizeReading?) -> Void
@@ -14,12 +16,8 @@ struct VolumeView: View {
         let store: StoreState
     }
 
-    @State private var size: IndexSizeReading?
-    @State private var measuredTarget: SizeTarget?
-    @State private var measurementID = UUID()
-
     private var target: SizeTarget { SizeTarget(path: volume.path, uuid: volume.uuid, store: volume.store) }
-    private var currentSize: IndexSizeReading? { measuredTarget == target ? size : nil }
+    private var currentSize: IndexSizeReading? { sizes.reading(for: volume) }
 
     private var indexingOff: Bool { [.disabled, .searchDisabled].contains(volume.indexing) }
     private var actualPath: String { spotlightMount(for: volume.path) }
@@ -93,7 +91,7 @@ struct VolumeView: View {
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
         }
-        .task(id: target) { await measureSize(authorized: false) }
+        .task(id: target) { await sizes.measure(volume) }
     }
 
     private var indexSizeRow: some View {
@@ -111,12 +109,12 @@ struct VolumeView: View {
             }
             Spacer(minLength: 0)
             if currentSize == .needsAccess {
-                Button("Measure as administrator…") { Task { await measureSize(authorized: true) } }
+                Button("Measure as administrator…") { Task { await sizes.measure(volume, .administrator) } }
             } else if currentSize == .privacyRestricted,
                       let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
                 Link("Open Full Disk Access…", destination: settings)
             }
-            Button { Task { await measureSize(authorized: false) } } label: {
+            Button { Task { await sizes.measure(volume, .refresh) } } label: {
                 Image(systemName: "arrow.clockwise")
             }
             .help("Refresh index size").accessibilityLabel("Refresh index size")
@@ -124,18 +122,6 @@ struct VolumeView: View {
         }
         .font(.callout)
         .padding(.horizontal, 16).padding(.bottom, 12)
-    }
-
-    @MainActor
-    private func measureSize(authorized: Bool) async {
-        let id = UUID()
-        let selected = target
-        measurementID = id
-        size = nil
-        let result = await IndexSizeProbe.measure(volume, authorized: authorized)
-        guard !Task.isCancelled, measurementID == id else { return }
-        measuredTarget = selected
-        size = result
     }
 
     private var indexingValue: String {

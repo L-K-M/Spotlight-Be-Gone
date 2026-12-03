@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An index size measured as administrator was lost as soon as you opened
+  another page, and returning to the disk showed "Access required" again.
+  Complete measurements are now kept for the session, so leaving and
+  returning to a disk no longer runs `du` again.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume

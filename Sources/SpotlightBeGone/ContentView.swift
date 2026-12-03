@@ -26,6 +26,8 @@ struct ContentView: View {
     @StateObject private var cpu = CPUMonitor()
     @State private var page: Page = .cpu
     @State private var pending: PendingChange?
+    // Index sizes outlive a volume page. Only VolumeView observes them.
+    @State private var sizes = IndexSizeCache()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -50,7 +52,7 @@ struct ContentView: View {
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
-                                VolumeView(volume: volume, rule: rule(for: volume),
+                                VolumeView(volume: volume, rule: rule(for: volume), sizes: sizes,
                                            remember: { pending = .remember(volume) },
                                            manageRules: { page = .remembered }) { kind, size in
                                     pending = .operation(OperationRequest(kind, volume: volume, indexSize: size))
