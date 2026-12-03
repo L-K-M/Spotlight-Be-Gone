@@ -30,6 +30,10 @@ struct ConfirmView: View {
     let apply: (Bool) -> Void
     @State private var remember = true
 
+    private var offersRemembering: Bool {
+        request.kind == .stopIndexing && !managed && request.volume.map(IndexingRules.canRemember) == true
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(Color.leaf)
@@ -48,7 +52,7 @@ struct ConfirmView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-            if request.kind == .stopIndexing && !managed && request.volume != nil {
+            if offersRemembering {
                 VStack(alignment: .leading, spacing: 5) {
                     Toggle("Keep indexing off after restart or reconnect", isOn: $remember)
                         .toggleStyle(.checkbox)
@@ -72,7 +76,7 @@ struct ConfirmView: View {
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Button(request.kind.rawValue) {
-                    apply(request.kind == .stopIndexing && request.volume != nil && !managed && remember)
+                    apply(offersRemembering && remember)
                 }
                     .buttonStyle(.borderedProminent).tint(request.kind.destructive ? .red : .leaf)
                     .disabled(busy)
