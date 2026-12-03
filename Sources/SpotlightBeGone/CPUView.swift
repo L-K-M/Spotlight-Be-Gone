@@ -21,7 +21,7 @@ struct CPUView: View {
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
                                symbol: "cpu", tint: .blue)
                 }
-                Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
+                Text("CPU time used in each 3-second interval while the window is visible. 100% equals one CPU core.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             ActionGroup(title: "Indexer CPU · last minute") {
@@ -149,6 +149,7 @@ struct CPUView: View {
 final class CPUMonitor: ObservableObject {
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
+    private let sampler = CPUSampler()
 
     func sampleWhileWindowOpen() async {
         let clock = ContinuousClock()
@@ -166,7 +167,7 @@ final class CPUMonitor: ObservableObject {
 
     private func recordSample() async {
         do {
-            let sample = try await CPUSample.read()
+            let sample = try await sampler.next()
             guard !Task.isCancelled else { return }
             if let previous = history.last, sample.date.timeIntervalSince(previous.date) > 6 || sample.date <= previous.date {
                 history.removeAll()

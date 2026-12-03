@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **CPU activity** now measures the CPU time each Spotlight process used in
+  every three-second interval, as Activity Monitor does. It previously showed
+  `ps`'s `%cpu`, a decaying average over up to a minute, so readings kept
+  showing load long after indexing stopped and smeared short bursts.
+
+### Fixed
+
+- One unreadable line in the process list no longer blanks the CPU cards and
+  process table for that sample.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume
