@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When CPU sampling fails, the chart caption keeps the time of the last
+  sample next to the error. The axis labels the newest sample "now", so the
+  error alone let old samples pass for current ones.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
