@@ -13,7 +13,8 @@ struct CPUView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(symbol: "waveform.path.ecg", title: "CPU activity",
-                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.", showsMascot: true)
+                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.",
+                       showsMascot: true, pestLevel: latest?.pestLevel)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),

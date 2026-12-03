@@ -7,6 +7,19 @@ public struct CPUFamily: Identifiable, Sendable {
     public var id: String { name }
 }
 
+// The badge stamp on the CPU page: how busy the Spotlight workers are in the latest sample.
+public enum PestLevel: String, Sendable {
+    case clear = "All clear"
+    case active = "Active"
+    case infestation = "Infestation"
+
+    public init(indexerCPU: Double) {
+        if indexerCPU < 1 { self = .clear }
+        else if indexerCPU < 25 { self = .active }
+        else { self = .infestation }
+    }
+}
+
 public struct CPUSample: Identifiable, Sendable {
     public static let indexerName = "Spotlight Indexer"
     public let date: Date
@@ -15,6 +28,7 @@ public struct CPUSample: Identifiable, Sendable {
     public var total: Double { families.reduce(0) { $0 + $1.percent } }
     public var indexerCPU: Double { families.first { $0.name == Self.indexerName }?.percent ?? 0 }
     public var indexerCount: Int { families.first { $0.name == Self.indexerName }?.count ?? 0 }
+    public var pestLevel: PestLevel { PestLevel(indexerCPU: indexerCPU) }
 
     // ps may report the canonical framework path or its public symlinks.
     private static let knownExecutables: [String: String] = {
