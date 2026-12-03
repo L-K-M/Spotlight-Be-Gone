@@ -61,12 +61,13 @@ user-facing description of each action; keep it in step as behavior changes.
 - `Tests/SpotlightBeGoneTests`: tests for the app target (`@testable import
   SpotlightBeGone`), such as `AppModel`'s serialization. They may run the
   read-only status probes but must never run a mutating command; use requests
-  that fail before any command runs.
+  that fail before any command runs. Point code under test at temporary files:
+  a test must never read or write the real action log in Application Support.
 
 ## Commands
 
 ```sh
-swift test                         # core tests
+swift test                         # core and app tests
 scripts/build.sh --no-reveal       # family build entry point (lkm-build engine)
 scripts/build.sh --install         # …then copy the app to /Applications
 scripts/build.sh --check           # print the resolved config; build nothing
