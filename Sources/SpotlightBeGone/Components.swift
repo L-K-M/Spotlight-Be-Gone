@@ -125,6 +125,8 @@ struct ActionRow: View {
     var destructive = false
     let action: () -> Void
 
+    @Environment(\.isEnabled) private var isEnabled
+
     var body: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
@@ -132,8 +134,15 @@ struct ActionRow: View {
                 Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 2)
-            Button(action: action) {
-                Text(button).foregroundStyle(destructive ? Color.red : Color.primary)
+            Button(role: destructive ? .destructive : nil, action: action) {
+                // An explicit colour overrides the system's disabled styling, and
+                // macOS does not tint destructive push buttons by itself. Apply red
+                // only while the row is enabled; otherwise use the system label.
+                if destructive && isEnabled {
+                    Text(button).foregroundStyle(Color.red)
+                } else {
+                    Text(button)
+                }
             }
             .accessibilityLabel(title)
         }.padding(.horizontal, 16).padding(.vertical, 13)

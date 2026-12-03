@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Disabled action buttons, such as **Remove…** while indexing is on, now look
+  disabled instead of keeping their full-strength label. The red confirmation
+  button is reserved for removing or rebuilding an index and for unloading or
+  disabling the Spotlight service; turning indexing or searches off on a disk
+  is reversible and no longer uses it.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume

@@ -30,10 +30,12 @@ public enum OperationKind: String, Sendable {
         }
     }
 
+    /// Reserved for actions that erase data or change Spotlight for the whole Mac.
+    /// Turning indexing or searches off on one volume is reversible.
     public var destructive: Bool {
         switch self {
-        case .startIndexing, .enableService, .loadService: return false
-        default: return true
+        case .eraseIndex, .rebuildIndex, .unloadService, .disableService: return true
+        case .stopIndexing, .startIndexing, .stopSearching, .loadService, .enableService: return false
         }
     }
 
