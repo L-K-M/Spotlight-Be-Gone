@@ -27,6 +27,16 @@ final class CPUTests: XCTestCase {
         XCTAssertEqual(sample.total, 135.4, accuracy: 0.001)
     }
 
+    func testPestLevelFollowsTheIndexerShare() throws {
+        XCTAssertEqual(PestLevel(indexerCPU: 0), .clear)
+        XCTAssertEqual(PestLevel(indexerCPU: 0.9), .clear)
+        XCTAssertEqual(PestLevel(indexerCPU: 1), .active)
+        XCTAssertEqual(PestLevel(indexerCPU: 24.9), .active)
+        XCTAssertEqual(PestLevel(indexerCPU: 25), .infestation)
+        XCTAssertEqual(try CPUSample.parse(.init(status: 0, output: "30.0 \(support)/mdworker")).pestLevel, .infestation)
+        XCTAssertEqual(try CPUSample.parse(.init(status: 0, output: "0.0 /usr/bin/true")).pestLevel, .clear)
+    }
+
     func testProcessAbsenceAndSampleFailureAreDifferent() throws {
         let noMatches = try CPUSample.parse(.init(status: 0, output: "0.7 /usr/bin/true"))
         XCTAssertEqual(noMatches.total, 0)
