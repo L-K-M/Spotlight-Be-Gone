@@ -26,6 +26,32 @@ final class CPUTests: XCTestCase {
         XCTAssertEqual(sample.total, 135.4, accuracy: 0.001)
     }
 
+    func testParseKeepsIndividualProcessesWithPids() throws {
+        let sample = try CPUSample.parse(.init(status: 0, output: """
+                412 80.1 \(support)/mdworker_shared
+                98 40.2 \(support)/mdworker
+                77 0.0 \(support)/mdworker32
+                55 9.9 \(support)/mds
+                12 0.5 /usr/bin/true
+            """))
+        let indexer = sample.processes(inFamily: CPUSample.indexerName)
+        XCTAssertEqual(indexer.map(\.pid), [412, 98, 77])
+        XCTAssertEqual(indexer.first?.executableName, "mdworker_shared")
+        XCTAssertEqual(indexer.first?.path, "\(support)/mdworker_shared")
+        XCTAssertEqual(sample.processes(inFamily: "mds").map(\.pid), [55])
+        XCTAssertTrue(sample.processes(inFamily: "corespotlightd").isEmpty)
+        XCTAssertEqual(sample.processes.count, 4)
+    }
+
+    func testLegacyRowsWithoutPidStillParse() throws {
+        let sample = try CPUSample.parse(.init(status: 0, output: "12.5 \(support)/mds"))
+        XCTAssertEqual(sample.families.map(\.name), ["mds"])
+        XCTAssertTrue(sample.processes.isEmpty)
+        XCTAssertTrue(CPUSample.family(forPath: "\(support)/mdworker") == CPUSample.indexerName)
+        XCTAssertEqual(CPUSample.family(forPath: "\(support)/mds"), "mds")
+        XCTAssertNil(CPUSample.family(forPath: "/usr/bin/true"))
+    }
+
     func testProcessAbsenceAndSampleFailureAreDifferent() throws {
         let noMatches = try CPUSample.parse(.init(status: 0, output: "0.7 /usr/bin/true"))
         XCTAssertEqual(noMatches.total, 0)

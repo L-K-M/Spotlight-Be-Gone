@@ -7,6 +7,7 @@ struct CPUView: View {
     @ObservedObject var monitor: CPUMonitor
     let snapshot: Snapshot?
     let selectVolume: (Volume) -> Void
+    @State private var detailFamily: CPUFamily?
 
     private var latest: CPUSample? { monitor.error == nil ? monitor.history.last : nil }
 
@@ -99,15 +100,24 @@ struct CPUView: View {
                 Divider().gridCellUnsizedAxes(.horizontal)
                 ForEach(latest.families) { family in
                     GridRow {
-                        Text(verbatim: family.name).lineLimit(1).truncationMode(.middle)
-                            .font(family.name == CPUSample.indexerName ? .body.weight(.semibold) : .system(.callout, design: .monospaced))
-                            .accessibilityLabel("\(family.name), \(family.count) processes, \(percentage(family.percent)) CPU")
+                        Button { detailFamily = family } label: {
+                            HStack(spacing: 6) {
+                                Text(verbatim: family.name).lineLimit(1).truncationMode(.middle)
+                                    .font(family.name == CPUSample.indexerName ? .body.weight(.semibold) : .system(.callout, design: .monospaced))
+                                Image(systemName: "info.circle").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(family.name), \(family.count) processes, \(percentage(family.percent)) CPU. Show processes.")
                         Text(verbatim: String(family.count)).accessibilityHidden(true)
                         Text(verbatim: percentage(family.percent)).accessibilityHidden(true)
                     }
                     .monospacedDigit()
                 }
             }.padding(14)
+            .popover(item: $detailFamily) { family in
+                ProcessDetailPopover(family: family, sample: latest)
+            }
         } else {
             Text(latest != nil ? "No monitored Spotlight processes are running." : "Waiting for a CPU sample.")
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(14)
@@ -143,6 +153,75 @@ struct CPUView: View {
         return value.formatted(.number.precision(.fractionLength(1))) + "%"
     }
 
+}
+
+private struct ProcessDetailPopover: View {
+    private static let maxRows = 25
+    let family: CPUFamily
+    let sample: CPUSample?
+
+    private var processes: [CPUProcess] {
+        Array((sample?.processes(inFamily: family.name) ?? []).prefix(Self.maxRows))
+    }
+
+    private var hiddenCount: Int {
+        max(0, family.count - processes.count)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: family.name).font(.headline)
+                Spacer()
+                Text("\(family.count) running · \(family.percent.formatted(.number.precision(.fractionLength(1))))% CPU")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            if processes.isEmpty {
+                Text("No individual process IDs in the latest sample.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 5) {
+                    GridRow {
+                        Text("PID").frame(width: 56, alignment: .trailing)
+                        Text("CPU").frame(width: 56, alignment: .trailing)
+                        Text("Process").frame(maxWidth: .infinity, alignment: .leading)
+                    }.foregroundStyle(.secondary).font(.caption)
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    ForEach(processes) { process in
+                        GridRow {
+                            Text(verbatim: String(process.pid)).monospacedDigit()
+                                .frame(width: 56, alignment: .trailing)
+                            Text(verbatim: process.percent.formatted(.number.precision(.fractionLength(1))) + "%")
+                                .monospacedDigit().frame(width: 56, alignment: .trailing)
+                            Text(verbatim: process.executableName).lineLimit(1).truncationMode(.middle)
+                                .font(.system(.callout, design: .monospaced))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .help(process.path)
+                        }.font(.callout)
+                    }
+                    if hiddenCount > 0 {
+                        GridRow {
+                            Text("")
+                            Text("")
+                            Text("+ \(hiddenCount) more").foregroundStyle(.secondary)
+                        }.font(.caption)
+                    }
+                }
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+                } label: {
+                    Label("Open Activity Monitor", systemImage: "waveform.path.ecg")
+                }
+            }
+        }
+        .padding(18).frame(width: 380)
+        .accessibilityElement(children: .contain)
+    }
 }
 
 @MainActor

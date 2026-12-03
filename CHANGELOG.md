@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The process breakdown in CPU activity lists the individual `ps` processes
+  behind each family (PID, CPU share, executable), busiest first, up to 25
+  rows, with a shortcut to open Activity Monitor.
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
