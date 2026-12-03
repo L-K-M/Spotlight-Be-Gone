@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ⌘1 to ⌘9 open the sidebar's pages in order, and each row's tooltip shows
+  its shortcut. Volume rows mark their indexing state with a filled dot (on),
+  a ring (off) or a question mark (unknown), so the list scans at a glance.
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected

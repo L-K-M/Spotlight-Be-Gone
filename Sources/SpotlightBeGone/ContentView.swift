@@ -163,7 +163,7 @@ struct ContentView: View {
                         ForEach(snapshot.volumes) { volume in
                             navRow(.volume(volume.path), title: volume.name,
                                    symbol: volume.path == "/" ? "internaldrive" : "externaldrive",
-                                   subtitle: sidebarStatus(volume.indexing))
+                                   subtitle: sidebarStatus(volume.indexing), status: volume.indexing)
                         }
                     } else {
                         Text("Reading volumes…").font(.caption).foregroundStyle(.white.opacity(0.72)).padding(.leading, 12)
@@ -199,8 +199,15 @@ struct ContentView: View {
         }
     }
 
-    private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil) -> some View {
+    // ⌘1 to ⌘9 follow the sidebar from the top, as mailboxes do in Mail.
+    private var sidebarOrder: [Page] {
+        [.cpu, .service] + (model.snapshot?.volumes.map { Page.volume($0.path) } ?? []) + [.remembered, .log]
+    }
+
+    private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil,
+                        status: IndexingState? = nil) -> some View {
         let active = page == destination
+        let number = sidebarOrder.firstIndex(of: destination).flatMap { $0 < 9 ? $0 + 1 : nil }
         return Button {
             page = destination
         } label: {
@@ -208,7 +215,13 @@ struct ContentView: View {
                 Image(systemName: symbol).frame(width: 17).font(.system(size: 15))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.system(size: 13, weight: active ? .semibold : .medium)).lineLimit(2)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76)) }
+                    if let subtitle {
+                        HStack(spacing: 5) {
+                            if let status { IndexingGlyph(state: status) }
+                            Text(subtitle).font(.caption)
+                        }
+                        .foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76))
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -216,7 +229,10 @@ struct ContentView: View {
             .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
             .background(active ? Color.marigold : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+        .modifier(NumberShortcut(number: number))
+        .help(number.map { "\(title) (⌘\($0))" } ?? title)
     }
 
     private var loading: some View {
@@ -238,5 +254,35 @@ struct ContentView: View {
             Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
+    }
+}
+
+private struct NumberShortcut: ViewModifier {
+    let number: Int?
+
+    func body(content: Content) -> some View {
+        if let number, let digit = String(number).first {
+            content.keyboardShortcut(KeyEquivalent(digit), modifiers: .command)
+        } else {
+            content
+        }
+    }
+}
+
+/// A shape-coded indexing state that stays legible on the dark sidebar and the
+/// marigold selection alike: filled for on, a ring for off, a question mark for unknown.
+private struct IndexingGlyph: View {
+    let state: IndexingState
+
+    var body: some View {
+        Group {
+            switch state {
+            case .enabled: Circle().frame(width: 6, height: 6)
+            case .disabled, .searchDisabled: Circle().strokeBorder(lineWidth: 1.2).frame(width: 7, height: 7)
+            case .unknown: Image(systemName: "questionmark").font(.system(size: 7, weight: .heavy))
+            }
+        }
+        .frame(width: 8)
+        .accessibilityHidden(true)
     }
 }
