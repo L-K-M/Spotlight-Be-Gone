@@ -93,6 +93,7 @@ struct CPUView: View {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
                     Text("Process family").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Share").gridColumnAlignment(.leading)
                     Text("Count").gridColumnAlignment(.trailing)
                     Text("CPU").gridColumnAlignment(.trailing)
                 }.foregroundStyle(.secondary).font(.caption)
@@ -102,6 +103,8 @@ struct CPUView: View {
                         Text(verbatim: family.name).lineLimit(1).truncationMode(.middle)
                             .font(family.name == CPUSample.indexerName ? .body.weight(.semibold) : .system(.callout, design: .monospaced))
                             .accessibilityLabel("\(family.name), \(family.count) processes, \(percentage(family.percent)) CPU")
+                        ShareBar(fraction: latest.total > 0 ? family.percent / latest.total : 0)
+                            .frame(width: 110).padding(.vertical, 3)
                         Text(verbatim: String(family.count)).accessibilityHidden(true)
                         Text(verbatim: percentage(family.percent)).accessibilityHidden(true)
                     }
@@ -143,6 +146,24 @@ struct CPUView: View {
         return value.formatted(.number.precision(.fractionLength(1))) + "%"
     }
 
+}
+
+// Each family's share of the tracked CPU; rows keep their place, so the bar carries the magnitude.
+private struct ShareBar: View {
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.fieldRule.opacity(0.35))
+                if fraction > 0 {
+                    Capsule().fill(Color.leaf).frame(width: max(4, proxy.size.width * fraction))
+                }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
 }
 
 @MainActor
