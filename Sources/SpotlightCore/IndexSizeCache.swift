@@ -41,6 +41,19 @@ public final class IndexSizeCache: ObservableObject {
         case administrator
     }
 
+    /// Whether a finished change leaves a volume's readings stale. Removing or rebuilding
+    /// changes the index, and a rebuild usually leaves its store present, so the store
+    /// state alone does not show it. A cancelled change ran nothing and a failed one
+    /// stopped with an error, so their readings stay: one may have needed administrator
+    /// approval, and Refresh measures again.
+    public nonisolated static func changeOutdatesReadings(_ kind: OperationKind, outcome: OperationOutcome) -> Bool {
+        guard kind == .eraseIndex || kind == .rebuildIndex else { return false }
+        switch outcome {
+        case .verified, .requested, .unconfirmed: return true
+        case .failed, .cancelled: return false
+        }
+    }
+
     /// The index was removed or rebuilt, which can leave its store state unchanged.
     /// Forget every reading for this volume, and ignore measurements still running.
     public func discardReadings(for volume: Volume) {

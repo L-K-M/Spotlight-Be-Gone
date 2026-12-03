@@ -34,6 +34,23 @@ final class IndexSizeCacheTests: XCTestCase {
         IndexSizeCache { _, authorized in await probe.measure(authorized: authorized) }
     }
 
+    func testOnlyARemoveOrRebuildThatRanOutdatesReadings() {
+        for kind in [OperationKind.eraseIndex, .rebuildIndex] {
+            for outcome in [OperationOutcome.verified, .requested, .unconfirmed] {
+                XCTAssertTrue(IndexSizeCache.changeOutdatesReadings(kind, outcome: outcome), "\(kind) \(outcome)")
+            }
+            // A failed attempt must not throw away a size measured as administrator.
+            for outcome in [OperationOutcome.failed, .cancelled] {
+                XCTAssertFalse(IndexSizeCache.changeOutdatesReadings(kind, outcome: outcome), "\(kind) \(outcome)")
+            }
+        }
+        let others: [OperationKind] = [.stopIndexing, .startIndexing, .stopSearching, .unloadService,
+                                       .loadService, .disableService, .enableService]
+        for kind in others {
+            XCTAssertFalse(IndexSizeCache.changeOutdatesReadings(kind, outcome: .verified), "\(kind)")
+        }
+    }
+
     func testAnAdministratorMeasurementSurvivesLeavingAndReturningToThePage() async {
         let probe = FakeProbe([.needsAccess, size])
         let sizes = cache(probe)

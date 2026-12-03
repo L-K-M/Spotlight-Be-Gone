@@ -132,10 +132,8 @@ struct ContentView: View {
 
     private func apply(_ request: OperationRequest, remember: Bool) async {
         await model.apply(request, remember: remember)
-        // Removing or rebuilding changes the index, and a rebuild usually leaves the
-        // store present, so a cached size would be stale. A cancelled change did nothing.
-        guard request.kind == .eraseIndex || request.kind == .rebuildIndex, let volume = request.volume,
-              let entry = model.entries.first, entry.request.id == request.id, entry.outcome != .cancelled else { return }
+        guard let volume = request.volume, let entry = model.entries.first, entry.request.id == request.id,
+              IndexSizeCache.changeOutdatesReadings(request.kind, outcome: entry.outcome) else { return }
         sizes.discardReadings(for: volume)
         if let current = model.snapshot?.volumes.first(where: { $0.path == volume.path && $0.uuid == volume.uuid }) {
             await sizes.measure(current)
