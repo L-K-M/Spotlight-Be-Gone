@@ -37,14 +37,13 @@ public struct CPUSample: Identifiable, Sendable {
 
     // Cumulative CPU time and elapsed time let a sampler measure the CPU each
     // process used between two samples. %cpu is ps's decaying average over up to
-    // a minute; it is kept only for a process that has no earlier reading.
+    // a minute; it is kept only for a process that has no usable earlier reading.
     static let psArguments = ["-Aww", "-o", "pid=,etime=,time=,pcpu=,comm="]
 
-    /// A single reading with no earlier baseline, so it uses ps's decaying %cpu.
-    public static func read() async throws -> Self {
-        let result = await CommandRunner.read("/bin/ps", psArguments)
-        return try sample(from: result, at: Date(), uptime: ProcessInfo.processInfo.systemUptime, after: nil).sample
-    }
+    /// The monitor samples every three seconds while the window is visible. A
+    /// longer gap means the window was hidden; averaging over it would not be the
+    /// short interval the page describes, so such a baseline is not used.
+    static let maximumInterval: Double = 10
 
     struct ProcessRow: Equatable {
         let pid: Int32
@@ -68,7 +67,7 @@ public struct CPUSample: Identifiable, Sendable {
     static func sample(from result: CommandResult, at date: Date, uptime: Double,
                        after baseline: Baseline?) throws -> (sample: Self, baseline: Baseline) {
         let rows = try rows(from: result)
-        let interval = baseline.map { uptime - $0.uptime }.flatMap { $0 > 0 ? $0 : nil }
+        let interval = baseline.map { uptime - $0.uptime }.flatMap { $0 > 0 && $0 <= maximumInterval ? $0 : nil }
         var totals: [String: (count: Int, percent: Double)] = [:]
         var seen: [Int32: Baseline.Process] = [:]
         for row in rows {

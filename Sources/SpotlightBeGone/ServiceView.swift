@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ServiceView: View {
     let service: ServiceInfo
+    // The same live samples as the CPU page, so both pages agree.
+    @ObservedObject var monitor: CPUMonitor
     let unloadBlockedBySIP: Bool
     let request: (OperationKind) -> Void
 
@@ -71,14 +73,11 @@ struct ServiceView: View {
     }
 
     private var workerActivity: String {
-        guard let count = service.workerCount else {
-            return "Worker activity unavailable"
-        }
+        guard monitor.error == nil else { return "Worker activity unavailable" }
+        guard let sample = monitor.history.last else { return "Measuring worker activity…" }
+        let count = sample.indexerCount
         let workers = count == 1 ? "1 metadata worker" : "\(count) metadata workers"
-        guard let cpu = service.workerCPU else {
-            return "\(workers) across all volumes"
-        }
-        let percent = cpu.formatted(.number.precision(.fractionLength(1)))
+        let percent = sample.indexerCPU.formatted(.number.precision(.fractionLength(1)))
         return "\(workers) across all volumes · \(percent)% CPU"
     }
 

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every three-second interval, as Activity Monitor does. It previously showed
   `ps`'s `%cpu`, a decaying average over up to a minute, so readings kept
   showing load long after indexing stopped and smeared short bursts.
+  **System service** shows the same live worker reading, and the status
+  refresh no longer runs its own `ps` every 15 seconds.
 
 ### Fixed
 

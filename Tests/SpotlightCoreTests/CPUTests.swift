@@ -71,6 +71,19 @@ final class CPUTests: XCTestCase {
         XCTAssertEqual(same.indexerCPU, 10, accuracy: 0.001)
     }
 
+    func testAStaleBaselineFallsBackToTheEstimateInsteadOfAveragingTheGap() throws {
+        let first = reading(["40625 01:35 0:01.00 90.0 \(support)/mdworker_shared"])
+        let start = try CPUSample.sample(from: first, at: Date(), uptime: 1000, after: nil)
+        // The window was hidden for half a minute; the worker used 15 s of CPU early on.
+        let later = reading(["40625 02:05 0:16.00 4.0 \(support)/mdworker_shared"])
+        let sample = try CPUSample.sample(from: later, at: Date(), uptime: 1030, after: start.baseline)
+        XCTAssertEqual(sample.sample.indexerCPU, 4, accuracy: 0.001)
+        // The new reading becomes the baseline, so the next interval is measured again.
+        let next = reading(["40625 02:08 0:16.30 4.0 \(support)/mdworker_shared"])
+        let resumed = try CPUSample.sample(from: next, at: Date(), uptime: 1033, after: sample.baseline).sample
+        XCTAssertEqual(resumed.indexerCPU, 10, accuracy: 0.001)
+    }
+
     func testPsTimeFormats() {
         XCTAssertEqual(CPUSample.cpuSeconds("0:01.75"), 1.75)
         let longRun: Double = 424 * 60 + 40.51
