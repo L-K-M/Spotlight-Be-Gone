@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An index size measured as administrator was lost as soon as you opened
+  another page, and returning to the disk showed "Access required" again.
+  Complete measurements are now kept for the session, so leaving and
+  returning to a disk no longer runs `du` again.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
