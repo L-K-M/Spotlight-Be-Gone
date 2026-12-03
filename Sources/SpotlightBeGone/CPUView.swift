@@ -150,14 +150,17 @@ final class CPUMonitor: ObservableObject {
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
 
-    func sampleWhileWindowOpen() async {
+    init() {
+        // The menu bar reading stays live, so sampling is owned here and runs while
+        // the app is active, not only while a window is visible.
+        Task { await sampleWhileAppActive() }
+    }
+
+    func sampleWhileAppActive() async {
         let clock = ContinuousClock()
         while !Task.isCancelled {
             let nextSample = clock.now.advanced(by: .seconds(3))
-            let windowVisible = NSApp.windows.contains { window in
-                window.isVisible && !window.isMiniaturized && window.canBecomeMain && window.level == .normal
-            }
-            if !NSApp.isHidden && windowVisible {
+            if !NSApp.isHidden {
                 await recordSample()
             }
             do { try await clock.sleep(until: nextSample) } catch { return }

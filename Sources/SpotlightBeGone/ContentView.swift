@@ -22,8 +22,8 @@ private enum PendingChange: Identifiable {
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
-    @StateObject private var model = AppModel()
-    @StateObject private var cpu = CPUMonitor()
+    @ObservedObject var model: AppModel
+    @ObservedObject var cpu: CPUMonitor
     @State private var page: Page = .cpu
     @State private var pending: PendingChange?
 
@@ -118,7 +118,6 @@ struct ContentView: View {
                 }
             }
         }
-        .task { await cpu.sampleWhileWindowOpen() }
         .task(id: phase) {
             guard phase == .active || model.snapshot == nil else { return }
             repeat {
