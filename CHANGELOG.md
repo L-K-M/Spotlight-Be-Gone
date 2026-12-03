@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Menu bar extra** with the live Spotlight Indexer CPU reading (one core =
+  100%), a leaf/ladybug icon that follows the load, a one-minute mini chart in
+  its popover, and shortcuts to open the window, refresh the status, and quit.
+  The app now stays running after its window is closed so the reading stays
+  live; CPU sampling runs while the app is active instead of only while the
+  window is visible.
+
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
