@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The result banner steps aside after eight seconds once a change was verified,
+  requested or cancelled; a failed or unconfirmed change stays until dismissed.
+  Opening the action log from the sidebar also clears the banner.
+- On the CPU page, the volumes with indexing enabled are chips under the figures
+  instead of a list at the bottom, so the process breakdown stays in view at the
+  default window size.
+- The process breakdown keeps a fixed order, Spotlight Indexer first and the
+  rest by name, and shows each family's share of the tracked CPU as a bar,
+  instead of re-sorting every sample.
 - The package compiles in the Swift 6 language mode, so a data race is a build
   error for every target. Building from source now needs Swift 6.0 or later
   (Xcode 16); the app still runs on macOS 14 or later.
@@ -20,6 +29,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The CPU chart's time axis shows ages ("−60 s", "now") instead of
+  minute:second values that read as clock times, and its window grows with the
+  first minute of history so a fresh chart is not mostly empty.
+- Volumes report **Service off** instead of Unknown when `mdutil` answers
+  "Spotlight server is disabled.", and the volume page points to System service
+  instead of offering indexing changes that cannot apply.
+- A disabled destructive button looks like any other disabled button instead of
+  a dimmed red one, so an available action cannot be mistaken for it in Dark
+  mode. The red label is lighter in Dark mode for legibility.
+- The sidebar shows the bundled app icon instead of the system's generic
+  stand-in when the executable is started outside LaunchServices, and sidebar
+  titles stay on one line at the minimum window height when scroll bars are set
+  to always show.
+- When the service state or launch policy cannot be read, System service offers
+  **Refresh** instead of a greyed-out change.
+- A change that takes a moment to show, such as an index directory being
+  removed, is checked again for up to three seconds before it is reported as
+  unconfirmed.
+- **Keep indexing off after restart or reconnect** is offered only for the
+  startup disk and disks mounted directly in /Volumes. For other mounts it was
+  checked by default, so turning indexing off ended with a rule that could not
+  be saved.
 - **Remembered drives** keeps listing the healthy rules when one saved rule is
   unreadable or has an unexpected format. The problem is shown on that rule,
   which can still be forgotten. Earlier, one such file hid every rule.
@@ -36,6 +67,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An optional menu bar item (Settings, off by default) with the live Spotlight
   Indexer CPU. While it is shown the app keeps running after its window is
   closed and measures every ten seconds in the background.
+- **Copy diagnostic report** at the top of the action log page puts the
+  current read-only status on the clipboard as text for a bug report, without
+  volume identifiers.
+- A stamp on the CPU page's badge names the pest level of the latest sample
+  (**All clear**, **Active** or **Infestation**), and the patch scurries while
+  Spotlight is busy. Reduce Motion keeps it still.
+- The sidebar and the open page refresh as soon as a disk is connected, removed
+  or renamed, instead of waiting for the next periodic check.
+- Sidebar rows highlight when the pointer is over them.
+- **Help › Spotlight Be Gone Help** opens the README instead of reporting that
+  help is unavailable.
 - The action log keeps the last 200 changes across relaunches in
   `~/Library/Application Support/Spotlight Be Gone/Action Log.json`.
 - The sidebar reopens on the page that was last used, falling back to CPU
