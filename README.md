@@ -11,7 +11,7 @@ A native Mac utility for checking Spotlight CPU use, controlling indexing on ind
 
 Download the zip or disk image from the [latest release](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest) and move **Spotlight Be Gone.app** into Applications. It runs on Apple silicon and Intel Macs with macOS 14 or later. The app is not notarized, so macOS blocks its first launch: on macOS 15 or later, try to open it once, then click **Open Anyway** in **System Settings › Privacy & Security**; on macOS 14, Control-click the app and choose **Open**.
 
-The app reads system status on launch. Each change has a confirmation that shows the target and command, followed by macOS administrator authorization when required. ⌘1 to ⌘9 open the sidebar's pages from the top, and ⌘R refreshes the status.
+The app reads system status on launch and reopens on the page you last used. ⌘1 to ⌘4 switch between CPU activity, System service, Remembered drives and the Action log, and ⌘R refreshes the status. Each change has a confirmation that shows the target and command, followed by macOS administrator authorization when required.
 
 ## Build from source
 

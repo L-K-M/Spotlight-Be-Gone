@@ -4,6 +4,37 @@ import SpotlightCore
 
 private enum Page: Hashable {
     case cpu, service, log, remembered, volume(String)
+
+    // The sidebar reopens on the page the user left.
+    private static let storageKey = "selectedPage"
+
+    var stored: String {
+        switch self {
+        case .cpu: return "cpu"
+        case .service: return "service"
+        case .log: return "log"
+        case .remembered: return "remembered"
+        case .volume(let path): return "volume:" + path
+        }
+    }
+
+    init(stored: String) {
+        switch stored {
+        case "service": self = .service
+        case "log": self = .log
+        case "remembered": self = .remembered
+        case let value where value.hasPrefix("volume:"): self = .volume(String(value.dropFirst("volume:".count)))
+        default: self = .cpu
+        }
+    }
+
+    static func restore() -> Page {
+        Page(stored: UserDefaults.standard.string(forKey: storageKey) ?? "")
+    }
+
+    func persist() {
+        UserDefaults.standard.set(stored, forKey: Self.storageKey)
+    }
 }
 
 private enum PendingChange: Identifiable {
@@ -24,8 +55,11 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var model = AppModel()
     @StateObject private var cpu = CPUMonitor()
-    @State private var page: Page = .cpu
+    @State private var page: Page = Page.restore()
     @State private var pending: PendingChange?
+    // A restored volume page falls back to the overview once the first snapshot shows
+    // the disk is not connected; a disk that disappears later keeps its own page.
+    @State private var restoredPage = Page.restore()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -92,6 +126,12 @@ struct ContentView: View {
             .background(Color.fieldGround)
         }
         .tint(.leaf)
+        .onChange(of: page) { _, selected in selected.persist() }
+        .onChange(of: model.snapshot?.volumes) { _, volumes in
+            guard let volumes else { return }
+            if case .volume(let path) = restoredPage, !volumes.contains(where: { $0.path == path }) { page = .cpu }
+            restoredPage = .cpu
+        }
         .sheet(item: $pending) { change in
             let busy = model.refreshing || model.running != nil || model.ruleBusy
             switch change {
@@ -156,8 +196,8 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     sectionTitle("Monitor")
-                    navRow(.cpu, title: "CPU activity", symbol: "waveform.path.ecg")
-                    navRow(.service, title: "System service", symbol: "gearshape.2")
+                    navRow(.cpu, title: "CPU activity", symbol: "waveform.path.ecg", shortcut: "1")
+                    navRow(.service, title: "System service", symbol: "gearshape.2", shortcut: "2")
                     sectionTitle("Volumes").padding(.top, 19)
                     if let snapshot = model.snapshot {
                         ForEach(snapshot.volumes) { volume in
@@ -168,15 +208,17 @@ struct ContentView: View {
                     } else {
                         Text("Reading volumes…").font(.caption).foregroundStyle(.white.opacity(0.72)).padding(.leading, 12)
                     }
-                    navRow(.remembered, title: "Remembered drives", symbol: "bookmark")
+                    navRow(.remembered, title: "Remembered drives", symbol: "bookmark", shortcut: "3")
                     sectionTitle("History").padding(.top, 19)
-                    navRow(.log, title: "Action log", symbol: "clock.arrow.circlepath")
+                    navRow(.log, title: "Action log", symbol: "clock.arrow.circlepath", shortcut: "4")
                 }.padding(.horizontal, 10)
             }
             HStack(spacing: 7) {
                 Image(systemName: "desktopcomputer")
                 let version = ProcessInfo.processInfo.operatingSystemVersion
-                Text("macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+                let system = "macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+                let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                Text(appVersion.map { "\(system) · v\($0)" } ?? system)
             }.font(.caption).foregroundStyle(.white.opacity(0.7)).padding(.horizontal, 22).padding(.vertical, 16)
         }
         .frame(width: 214).frame(maxHeight: .infinity, alignment: .topLeading)
@@ -199,16 +241,11 @@ struct ContentView: View {
         }
     }
 
-    // ⌘1 to ⌘9 follow the sidebar from the top, as mailboxes do in Mail.
-    private var sidebarOrder: [Page] {
-        [.cpu, .service] + (model.snapshot?.volumes.map { Page.volume($0.path) } ?? []) + [.remembered, .log]
-    }
-
+    @ViewBuilder
     private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil,
-                        status: IndexingState? = nil) -> some View {
+                        status: IndexingState? = nil, shortcut: KeyEquivalent? = nil) -> some View {
         let active = page == destination
-        let number = sidebarOrder.firstIndex(of: destination).flatMap { $0 < 9 ? $0 + 1 : nil }
-        return Button {
+        let button = Button {
             page = destination
         } label: {
             HStack(spacing: 10) {
@@ -231,8 +268,14 @@ struct ContentView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-        .modifier(NumberShortcut(number: number))
-        .help(number.map { "\(title) (⌘\($0))" } ?? title)
+        // The tooltip shows a long volume name in full and a fixed page's shortcut.
+        .help(shortcut.map { "\(title) (⌘\($0.character))" } ?? title)
+        // Volume rows come and go, so only the fixed pages get ⌘ shortcuts.
+        if let shortcut {
+            button.keyboardShortcut(shortcut, modifiers: .command)
+        } else {
+            button
+        }
     }
 
     private var loading: some View {
@@ -254,18 +297,6 @@ struct ContentView: View {
             Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                 .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
-    }
-}
-
-private struct NumberShortcut: ViewModifier {
-    let number: Int?
-
-    func body(content: Content) -> some View {
-        if let number, let digit = String(number).first {
-            content.keyboardShortcut(KeyEquivalent(digit), modifiers: .command)
-        } else {
-            content
-        }
     }
 }
 
