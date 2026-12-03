@@ -39,6 +39,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var ruleBusy = false
     @Published private(set) var ruleError: String?
     private var ruleActionError: String?
+    private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
 
     var unloadBlockedBySIP: Bool {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
@@ -47,8 +48,21 @@ final class AppModel: ObservableObject {
     func refresh() async {
         guard !refreshing, running == nil, !ruleBusy else { return }
         refreshing = true
-        defer { refreshing = false }
+        defer {
+            refreshing = false
+            let waiters = refreshWaiters
+            refreshWaiters = []
+            waiters.forEach { $0.resume() }
+        }
         await refreshState()
+    }
+
+    // The periodic refresh can start between the click that confirms a change and
+    // the change itself. Wait for it to finish rather than dropping the change.
+    // Callers claim `running` or `ruleBusy` first, so no new refresh can start.
+    private func refreshFinished() async {
+        guard refreshing else { return }
+        await withCheckedContinuation { refreshWaiters.append($0) }
     }
 
     private func refreshState() async {
@@ -78,9 +92,10 @@ final class AppModel: ObservableObject {
     }
 
     private func changeRule(_ change: () async throws -> Void) async {
-        guard running == nil, !refreshing, !ruleBusy else { return }
+        guard running == nil, !ruleBusy else { return }
         ruleBusy = true
         defer { ruleBusy = false }
+        await refreshFinished()
         ruleActionError = nil
         do { try await change() }
         catch { recordRuleError(error, context: "Could not update the saved rule.") }
@@ -88,10 +103,11 @@ final class AppModel: ObservableObject {
     }
 
     func apply(_ request: OperationRequest, remember: Bool) async {
-        guard running == nil, !refreshing, !ruleBusy else { return }
+        guard running == nil, !ruleBusy else { return }
         if request.kind == .unloadService && unloadBlockedBySIP { return }
         running = request
         defer { running = nil }
+        await refreshFinished()
         ruleActionError = nil
         // Read the authoritative job file again: another app instance may have
         // enrolled the disk since this window's last refresh.

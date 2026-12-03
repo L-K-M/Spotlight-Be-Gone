@@ -93,7 +93,8 @@ struct ContentView: View {
         }
         .tint(.leaf)
         .sheet(item: $pending) { change in
-            let busy = model.refreshing || model.running != nil || model.ruleBusy
+            // A background refresh no longer blocks confirming: the change waits for it.
+            let busy = model.running != nil || model.ruleBusy
             switch change {
             case .operation(let request):
                 ConfirmView(request: request, managed: request.volume.flatMap(rule(for:)) != nil, busy: busy) {

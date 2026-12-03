@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A change confirmed just as the 15-second background status check started
+  was silently dropped. It now waits for the check to finish and then runs.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume

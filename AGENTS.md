@@ -58,6 +58,10 @@ user-facing description of each action; keep it in step as behavior changes.
   `scripts/generate-icon.swift` draws the app icon with AppKit at build time;
   there is no committed icon master.
 - `Tests/SpotlightCoreTests`: XCTest suites for the core.
+- `Tests/SpotlightBeGoneTests`: tests for the app target (`@testable import
+  SpotlightBeGone`), such as `AppModel`'s serialization. They may run the
+  read-only status probes but must never run a mutating command; use requests
+  that fail before any command runs.
 
 ## Commands
 

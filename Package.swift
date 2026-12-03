@@ -14,6 +14,7 @@ let package = Package(
         .executableTarget(name: "SpotlightAuthorization"),
         .executableTarget(name: "SpotlightDriveMonitor", dependencies: ["SpotlightCore"]),
         .executableTarget(name: "SpotlightBeGone", dependencies: ["SpotlightCore"]),
-        .testTarget(name: "SpotlightCoreTests", dependencies: ["SpotlightCore"])
+        .testTarget(name: "SpotlightCoreTests", dependencies: ["SpotlightCore"]),
+        .testTarget(name: "SpotlightBeGoneTests", dependencies: ["SpotlightBeGone", "SpotlightCore"])
     ]
 )
