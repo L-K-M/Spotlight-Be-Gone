@@ -5,6 +5,7 @@ import SwiftUI
 
 extension RememberedDrive {
     var ruleStatus: String {
+        if let issue { return issue }
         if requiresApproval { return "Approval required. Allow the background item in Login Items to activate this rule." }
         if let status = lastExitStatus, status != 0 {
             let reason: String
@@ -65,7 +66,7 @@ struct RememberedDrivesView: View {
                                 if rule.requiresApproval {
                                     Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                                         .buttonStyle(.link).font(.caption)
-                                } else if [69, 74, 77].contains(rule.lastExitStatus ?? 0),
+                                } else if rule.issue == nil, [69, 74, 77].contains(rule.lastExitStatus ?? 0),
                                           let matches, matches.count == 1, let disk = matches.first,
                                           (disk.path as NSString).deletingLastPathComponent == "/Volumes" {
                                     if rule.usesDriveMonitor {
@@ -99,7 +100,7 @@ struct RememberedDrivesView: View {
     }
 
     private func needsAttention(_ rule: RememberedDrive) -> Bool {
-        rule.requiresApproval || !rule.loaded || (rule.lastExitStatus ?? 0) != 0
+        rule.issue != nil || rule.requiresApproval || !rule.loaded || (rule.lastExitStatus ?? 0) != 0
     }
 }
 
