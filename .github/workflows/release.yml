@@ -63,7 +63,8 @@ jobs:
           test "$ident" = "ch.lkmc.SpotlightBeGone" || { echo "::error::CFBundleIdentifier is '$ident', expected ch.lkmc.SpotlightBeGone"; exit 1; }
           plist_version=$(plutil -extract CFBundleShortVersionString raw "$plist")
           test "$plist_version" = "$VERSION" || { echo "::error::plist version '$plist_version' does not match tag version '$VERSION'; run scripts/release.sh instead of tagging by hand"; exit 1; }
-          for exe in MacOS/SpotlightBeGone Helpers/SpotlightAuthorization; do
+          monitor="Helpers/Spotlight Drive Monitor.app"
+          for exe in MacOS/SpotlightBeGone Helpers/SpotlightAuthorization "$monitor/Contents/MacOS/SpotlightDriveMonitor"; do
             archs=$(lipo -archs "$app/Contents/$exe")
             for arch in arm64 x86_64; do
               case " $archs " in
@@ -74,6 +75,14 @@ jobs:
           done
           helper_id=$(codesign --display --verbose=2 "$app/Contents/Helpers/SpotlightAuthorization" 2>&1 | sed -n 's/^Identifier=//p')
           test "$helper_id" = "ch.lkmc.SpotlightBeGone.authorization" || { echo "::error::the askpass helper is signed as '$helper_id', expected ch.lkmc.SpotlightBeGone.authorization"; exit 1; }
+          monitor_app="$app/Contents/$monitor"
+          monitor_plist="$monitor_app/Contents/Info.plist"
+          monitor_id=$(codesign --display --verbose=2 "$monitor_app" 2>&1 | sed -n 's/^Identifier=//p')
+          test "$monitor_id" = "ch.lkmc.SpotlightBeGone.DriveMonitor" || { echo "::error::unexpected drive monitor signing identifier '$monitor_id'"; exit 1; }
+          test "$(plutil -extract CFBundleIdentifier raw "$monitor_plist")" = "$monitor_id"
+          purpose=$(plutil -extract NSRemovableVolumesUsageDescription raw -expect string "$monitor_plist")
+          test -n "$purpose"
+          test "$(plutil -extract LSUIElement raw -expect bool "$monitor_plist")" = true
           codesign --verify --deep --strict "$app"
           echo "APP_PATH=$app" >> "$GITHUB_ENV"
 

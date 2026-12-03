@@ -6,11 +6,13 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "SpotlightBeGone", targets: ["SpotlightBeGone"]),
-        .executable(name: "SpotlightAuthorization", targets: ["SpotlightAuthorization"])
+        .executable(name: "SpotlightAuthorization", targets: ["SpotlightAuthorization"]),
+        .executable(name: "SpotlightDriveMonitor", targets: ["SpotlightDriveMonitor"])
     ],
     targets: [
         .target(name: "SpotlightCore"),
         .executableTarget(name: "SpotlightAuthorization"),
+        .executableTarget(name: "SpotlightDriveMonitor", dependencies: ["SpotlightCore"]),
         .executableTarget(name: "SpotlightBeGone", dependencies: ["SpotlightCore"]),
         .testTarget(name: "SpotlightCoreTests", dependencies: ["SpotlightCore"])
     ]

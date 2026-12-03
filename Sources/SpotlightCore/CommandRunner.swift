@@ -29,21 +29,22 @@ public enum CommandRunner {
     }
 
     // Mutations are allowed to finish even when macOS takes time to authorize or erase a store.
-    static func authorize(_ arguments: [String]) async -> CommandResult {
+    static func authorize(_ arguments: [String], prompt: String = "Spotlight Be Gone wants to change a system setting.") async -> CommandResult {
         let script = """
         on run argv
+            set reason to item 1 of argv
             set commandParts to {}
-            repeat with arg in argv
+            repeat with arg in rest of argv
                 set end of commandParts to quoted form of (contents of arg)
             end repeat
             set AppleScript's text item delimiters to " "
             set commandLine to commandParts as text
             with timeout of 86400 seconds
-                return do shell script commandLine with administrator privileges
+                return do shell script commandLine with administrator privileges with prompt reason
             end timeout
         end run
         """
-        return await execute("/usr/bin/osascript", ["-e", script, "--"] + arguments, timeout: nil)
+        return await execute("/usr/bin/osascript", ["-e", script, "--", prompt] + arguments, timeout: nil)
     }
 
     static func authorizeIndexSize(_ volume: Volume) async -> CommandResult {

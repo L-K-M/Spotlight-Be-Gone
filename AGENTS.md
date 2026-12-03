@@ -32,11 +32,19 @@ user-facing description of each action; keep it in step as behavior changes.
     how an outcome is verified against a refreshed snapshot.
   - `IndexSize.swift`: measures the space a disk's index occupies, without
     privileges or through the same guarded `sudo` path.
+  - `IndexingRules.swift` and `IndexingRuleProbe.swift`: one administrator-approved
+    launchd job per selected filesystem UUID. Jobs use static system commands
+    to check a pinned mount and apply only `mdutil -i off`. Their root-owned
+    plists under `/Library/LaunchDaemons` are the source of saved preferences.
+  - `DriveMonitorInstallation.swift`: verifies a private staged copy of the
+    running app and its nested monitor before installing the shared helper.
   - `VolumeAccess.swift`: the disk the user picked in the macOS file panel,
     remembered for the session as a security-scoped URL (uses AppKit).
   - `Status.swift`: volume, indexing (one `mdutil -a -s` pass, with per-disk
     fallbacks), store and service probes and parsers.
   - `CPUSample.swift`: `ps` sampling and the Spotlight process grouping.
+- `Sources/SpotlightDriveMonitor`: runs the fixed rule for one UUID. Its
+  foreground mode requests removable-drive access for the console user.
 - `Sources/SpotlightAuthorization`: the askpass helper `sudo` runs. It checks
   that it runs as the console user, shows the password or smart-card prompt,
   and answers `sudo` over its private pipe.
@@ -44,9 +52,9 @@ user-facing description of each action; keep it in step as behavior changes.
   and action views, the pest-control badge; `AppModel` serializes refreshes
   and actions).
 - `Resources/Info.plist`: bundle metadata and the single version source.
-- `scripts/build-app.sh`: builds the app and the helper, assembles
-  `dist/Spotlight Be Gone.app` with the helper in `Contents/Helpers` (signed
-  as `ch.lkmc.SpotlightBeGone.authorization`), and ad-hoc signs it.
+- `scripts/build-app.sh`: builds the app and both helpers, assembles
+  `dist/Spotlight Be Gone.app`, and ad-hoc signs the nested helpers before
+  signing and verifying the outer bundle.
   `scripts/generate-icon.swift` draws the app icon with AppKit at build time;
   there is no committed icon master.
 - `Tests/SpotlightCoreTests`: XCTest suites for the core.
@@ -106,8 +114,8 @@ refuses a tag that does not match the plist version.
   alter system state for the whole machine: `mdutil -X` deletes an index, and
   `launchctl bootout` unloads Spotlight for every volume. Tests exercise
   argument construction, the read-only guards with fixtures, and the parsers.
-- Keep the privilege boundary narrow. Only `OperationRequest` and
-  `IndexSizeProbe` build privileged commands; user-controlled strings (volume
+- Keep the privilege boundary narrow. `OperationRequest`,
+  `IndexSizeProbe`, and `IndexingRules` build privileged commands; user-controlled strings (volume
   paths, UUIDs) travel as positional arguments, never as shell source. The
   authorized shell re-checks the mount point and volume UUID, and the indexing
   state for remove and rebuild, because the selection can go stale while the

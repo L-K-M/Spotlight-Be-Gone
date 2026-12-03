@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Remembered drives** saves an indexing-off rule for each selected volume
+  UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
+  and at one-minute intervals while the Mac is awake. Its panel shows connected
+  and offline rules, background registration, and reported check failures.
+- Added removable-volume consent for the monitor and an optional Full Disk
+  Access path for system-wide checks. Forgetting the final rule removes the
+  shared monitor from `/Library/PrivilegedHelperTools`.
+
 - Native macOS app (macOS 14 or later) for checking Spotlight's CPU use and
   controlling indexing.
 - CPU activity sampled every three seconds while the window is open. The

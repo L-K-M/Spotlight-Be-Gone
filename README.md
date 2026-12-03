@@ -47,6 +47,20 @@ For a non-startup volume, confirm the action and choose the disk in the macOS fi
 
 **Remove index** shows the space allocated to the selected disk’s Spotlight index and carries the measurement into the removal confirmation. Use **Refresh index size** to measure again. If macOS restricts a directory, **Measure as administrator** requests permission for that read. For a macOS privacy restriction, **Open Full Disk Access** opens the app’s privacy settings. Refresh the size after changing access. Incomplete scans show their status. The measurement uses disk blocks, so APFS snapshots or shared blocks can affect the space ultimately recovered.
 
+## Remembered drives
+
+Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
+
+macOS schedules the monitor at startup, on mounts, and every minute while the Mac is awake, even with Spotlight Be Gone closed. The monitor checks the mounted disk’s UUID and indexing state before turning indexing off. A rename preserves the rule. If multiple mounted disks share the same UUID, the monitor reports the conflict and waits.
+
+**Remembered drives** lists connected and disconnected disks, each rule’s registration, and any reported failure from its last run. Check the volume’s **Indexing** status for its current policy. If a background item requires approval, use **Open Login Items…**. Choose **Forget…** to remove a rule, including while its drive is unplugged. Removing the final rule also removes the shared monitor. To restore indexing, choose **Turn on indexing** on the connected volume. The app removes its rule before enabling indexing.
+
+### Access to removable drives
+
+A removable disk may need separate privacy approval for **Spotlight Drive Monitor**. In **Remembered drives**, choose **Request drive access…** while the disk is connected. The monitor opens in your login session and checks that disk. You can review the decision under **System Settings › Privacy & Security › Files & Folders**. macOS applies this permission per user. Check the next background run in **Remembered drives** to see whether the system daemon can also read the disk. [Apple’s file-permission guidance](https://developer.apple.com/forums/thread/678819)
+
+If macOS still denies the background check, expand **If removable-drive access still fails**. Choose **Show monitor in Finder** and **Open Full Disk Access…** if you want to add the installed **Spotlight Drive Monitor** to that setting. This grants the helper broad, system-wide file access. You can also forget the rule and use the app’s per-volume controls when needed.
+
 ## System service
 
 **System service** shows whether `com.apple.metadata.mds` is registered and running, its persistent launch policy, and System Integrity Protection status. **Unload** and **Load** control the current registration using `launchctl bootout` and `bootstrap`. **Disable** and **Enable** change the persistent launch policy. To restore a disabled and unloaded service, enable its launch policy, load it, and then turn indexing on for the volumes you want.

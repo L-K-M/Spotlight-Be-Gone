@@ -3,6 +3,9 @@ import SpotlightCore
 
 struct VolumeView: View {
     let volume: Volume
+    let rule: RememberedDrive?
+    let remember: () -> Void
+    let manageRules: () -> Void
     let request: (OperationKind, IndexSizeReading?) -> Void
 
     private struct SizeTarget: Hashable {
@@ -32,16 +35,28 @@ struct VolumeView: View {
                            tint: volume.store == .present ? .blue : .secondary)
             }
             ActionGroup(title: "Volume controls") {
-                if volume.indexing != .enabled {
-                    ActionRow(title: "Turn on indexing", detail: "Allow Spotlight to index and search this disk.", button: "Turn on…") {
+                if volume.indexing != .enabled || rule != nil {
+                    ActionRow(title: "Turn on indexing", detail: rule == nil
+                              ? "Allow Spotlight to index and search this disk."
+                              : "Remove the saved rule and allow Spotlight to index this disk.", button: "Turn on…") {
                         request(.startIndexing, nil)
                     }
                 }
                 if !indexingOff {
-                    if volume.indexing != .enabled { Divider() }
+                    if volume.indexing != .enabled || rule != nil { Divider() }
                     ActionRow(title: "Turn off indexing", detail: "Stop updating this disk’s file index.", button: "Turn off…") {
                         request(.stopIndexing, nil)
                     }
+                }
+                if let rule {
+                    Divider()
+                    ActionRow(title: "Remembered drive", detail: rule.ruleStatus, button: "Manage rule") {
+                        manageRules()
+                    }
+                } else if indexingOff {
+                    Divider()
+                    ActionRow(title: "Keep indexing off", detail: "Reapply this setting after a restart or reconnect.",
+                              button: "Keep off…", action: remember)
                 }
                 if volume.indexing != .searchDisabled {
                     Divider()

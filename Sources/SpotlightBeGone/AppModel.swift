@@ -35,28 +35,96 @@ final class AppModel: ObservableObject {
     @Published private(set) var running: OperationRequest?
     @Published private(set) var entries: [ActivityEntry] = []
     @Published var notice: ActivityEntry?
+    @Published private(set) var rules: [RememberedDrive] = []
+    @Published private(set) var ruleBusy = false
+    @Published private(set) var ruleError: String?
+    private var ruleActionError: String?
 
     var unloadBlockedBySIP: Bool {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
     func refresh() async {
-        guard !refreshing, running == nil else { return }
+        guard !refreshing, running == nil, !ruleBusy else { return }
         refreshing = true
         defer { refreshing = false }
-        snapshot = await StatusProbe.read()
+        await refreshState()
     }
 
-    func apply(_ request: OperationRequest) async {
-        guard running == nil, !refreshing else { return }
+    private func refreshState() async {
+        async let observed = StatusProbe.read()
+        do {
+            rules = try await IndexingRules.read()
+            ruleError = ruleActionError
+        } catch {
+            ruleError = [ruleActionError, "Could not read remembered drives. " + error.localizedDescription]
+                .compactMap { $0 }.joined(separator: " ")
+        }
+        snapshot = await observed
+    }
+
+    private func recordRuleError(_ error: Error, context: String) {
+        let reason = error is CancellationError ? "Administrator approval was cancelled." : error.localizedDescription
+        ruleActionError = context + " " + reason
+        ruleError = ruleActionError
+    }
+
+    func remember(_ volume: Volume) async {
+        await changeRule { try await IndexingRules.remember(volume) }
+    }
+
+    func forget(_ id: UUID) async {
+        await changeRule { try await IndexingRules.forget(id) }
+    }
+
+    private func changeRule(_ change: () async throws -> Void) async {
+        guard running == nil, !refreshing, !ruleBusy else { return }
+        ruleBusy = true
+        defer { ruleBusy = false }
+        ruleActionError = nil
+        do { try await change() }
+        catch { recordRuleError(error, context: "Could not update the saved rule.") }
+        await refreshState()
+    }
+
+    func apply(_ request: OperationRequest, remember: Bool) async {
+        guard running == nil, !refreshing, !ruleBusy else { return }
         if request.kind == .unloadService && unloadBlockedBySIP { return }
         running = request
         defer { running = nil }
+        ruleActionError = nil
+        // Read the authoritative job file again: another app instance may have
+        // enrolled the disk since this window's last refresh.
+        var removedRule = false
+        if request.kind == .startIndexing, let id = request.volume?.uuid.flatMap(UUID.init(uuidString:)) {
+            do {
+                let saved = try await IndexingRules.read()
+                if saved.contains(where: { $0.id == id }) {
+                    try await IndexingRules.forget(id)
+                    removedRule = true
+                }
+            } catch {
+                recordRuleError(error, context: "Could not clear the rule before turning on indexing.")
+                await refreshState()
+                return
+            }
+        }
         let result = await request.run()
         let observed = await StatusProbe.read()
         snapshot = observed
-        let entry = ActivityEntry(request: request, outcome: request.outcome(for: result, snapshot: observed), result: result)
+        let outcome = request.outcome(for: result, snapshot: observed)
+        let entry = ActivityEntry(request: request, outcome: outcome, result: result)
         entries.insert(entry, at: 0)
         notice = entry
+        if remember, request.kind == .stopIndexing, outcome == .verified, let volume = request.volume {
+            do { try await IndexingRules.remember(volume) }
+            catch { recordRuleError(error, context: "Indexing was turned off, but the rule could not be saved.") }
+            await refreshState()
+        } else if removedRule {
+            if outcome != .verified { ruleActionError = "The saved rule was removed. Turning indexing on was not verified." }
+            await refreshState()
+        } else {
+            ruleError = nil
+        }
     }
 }

@@ -24,9 +24,11 @@ extension OperationOutcome {
 
 struct ConfirmView: View {
     let request: OperationRequest
+    let managed: Bool
     let busy: Bool
     let cancel: () -> Void
-    let apply: () -> Void
+    let apply: (Bool) -> Void
+    @State private var remember = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -46,13 +48,32 @@ struct ConfirmView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+            if request.kind == .stopIndexing && !managed && request.volume != nil {
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle("Keep indexing off after restart or reconnect", isOn: $remember)
+                        .toggleStyle(.checkbox)
+                    if remember {
+                        Text("Approve the rule once as an administrator. It also runs while Spotlight Be Gone is closed.")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else if request.kind == .startIndexing && managed {
+                Label("Turning indexing on removes this drive’s saved rule.", systemImage: "bookmark.slash")
+                    .font(.callout)
+            } else if request.kind == .stopIndexing && managed {
+                Label("This drive already has a rule to keep indexing off.", systemImage: "bookmark")
+                    .font(.callout)
+            }
             Text(request.volume.map { $0.path != "/" } == true
                  ? "Choose the disk in the macOS access panel. If authentication is required, Spotlight Be Gone will show sudo’s password or smart-card prompt."
                  : "macOS handles administrator authorization.").font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
-                Button(request.kind.rawValue, action: apply)
+                Button(request.kind.rawValue) {
+                    apply(request.kind == .stopIndexing && request.volume != nil && !managed && remember)
+                }
                     .buttonStyle(.borderedProminent).tint(request.kind.destructive ? .red : .leaf)
                     .disabled(busy)
             }

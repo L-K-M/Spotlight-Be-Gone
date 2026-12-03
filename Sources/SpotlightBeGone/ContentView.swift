@@ -3,7 +3,21 @@ import SwiftUI
 import SpotlightCore
 
 private enum Page: Hashable {
-    case cpu, service, log, volume(String)
+    case cpu, service, log, remembered, volume(String)
+}
+
+private enum PendingChange: Identifiable {
+    case operation(OperationRequest)
+    case remember(Volume)
+    case forget(RememberedDrive)
+
+    var id: String {
+        switch self {
+        case .operation(let request): return request.id.uuidString
+        case .remember(let volume): return "remember/" + (volume.uuid ?? volume.path)
+        case .forget(let rule): return "forget/" + rule.id.uuidString
+        }
+    }
 }
 
 struct ContentView: View {
@@ -11,7 +25,7 @@ struct ContentView: View {
     @StateObject private var model = AppModel()
     @StateObject private var cpu = CPUMonitor()
     @State private var page: Page = .cpu
-    @State private var pending: OperationRequest?
+    @State private var pending: PendingChange?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -24,17 +38,24 @@ struct ContentView: View {
                             CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
                         case .log:
                             LogView(entries: model.entries)
+                        case .remembered:
+                            RememberedDrivesView(rules: model.rules, volumes: model.snapshot?.volumes,
+                                                 error: model.ruleError, busy: model.ruleBusy || model.running != nil) {
+                                pending = .forget($0)
+                            }
                         case .service:
                             if let service = model.snapshot?.service {
-                                ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = OperationRequest($0) }
-                                    .disabled(model.running != nil)
+                                ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = .operation(OperationRequest($0)) }
+                                    .disabled(model.running != nil || model.ruleBusy)
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
-                                VolumeView(volume: volume) { kind, size in
-                                    pending = OperationRequest(kind, volume: volume, indexSize: size)
+                                VolumeView(volume: volume, rule: rule(for: volume),
+                                           remember: { pending = .remember(volume) },
+                                           manageRules: { page = .remembered }) { kind, size in
+                                    pending = .operation(OperationRequest(kind, volume: volume, indexSize: size))
                                 }
-                                    .disabled(model.running != nil)
+                                .disabled(model.running != nil || model.ruleBusy)
                             } else if model.snapshot == nil { loading }
                             else { ContentUnavailableView("Volume disconnected", systemImage: "externaldrive.badge.xmark") }
                         }
@@ -42,6 +63,14 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 22)
                 }.id(page)
+                if let error = model.ruleError, page != .remembered {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Text(error).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        Button("View remembered drives") { page = .remembered }
+                    }
+                    .font(.callout).padding(12).background(.regularMaterial)
+                }
                 if let entry = model.notice, page != .log {
                     HStack(spacing: 10) {
                         Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
@@ -63,12 +92,30 @@ struct ContentView: View {
             .background(Color.fieldGround)
         }
         .tint(.leaf)
-        .sheet(item: $pending) { request in
-            ConfirmView(request: request, busy: model.refreshing || model.running != nil) {
-                pending = nil
-            } apply: {
-                pending = nil
-                Task { await model.apply(request) }
+        .sheet(item: $pending) { change in
+            let busy = model.refreshing || model.running != nil || model.ruleBusy
+            switch change {
+            case .operation(let request):
+                ConfirmView(request: request, managed: request.volume.flatMap(rule(for:)) != nil, busy: busy) {
+                    pending = nil
+                } apply: { remember in
+                    pending = nil
+                    Task { await model.apply(request, remember: remember) }
+                }
+            case .remember(let volume):
+                RuleConfirmation(name: volume.name, uuid: volume.uuid, forgetting: false, busy: busy) {
+                    pending = nil
+                } apply: {
+                    pending = nil
+                    Task { await model.remember(volume) }
+                }
+            case .forget(let rule):
+                RuleConfirmation(name: rule.name, uuid: rule.id.uuidString, forgetting: true, busy: busy) {
+                    pending = nil
+                } apply: {
+                    pending = nil
+                    Task { await model.forget(rule.id) }
+                }
             }
         }
         .task { await cpu.sampleWhileWindowOpen() }
@@ -79,6 +126,11 @@ struct ContentView: View {
                 try? await Task.sleep(for: .seconds(15))
             } while !Task.isCancelled && phase == .active
         }
+    }
+
+    private func rule(for volume: Volume) -> RememberedDrive? {
+        guard let uuid = volume.uuid.flatMap(UUID.init(uuidString:)) else { return nil }
+        return model.rules.first { $0.id == uuid }
     }
 
     private var sidebar: some View {
@@ -116,6 +168,7 @@ struct ContentView: View {
                     } else {
                         Text("Reading volumes…").font(.caption).foregroundStyle(.white.opacity(0.72)).padding(.leading, 12)
                     }
+                    navRow(.remembered, title: "Remembered drives", symbol: "bookmark")
                     sectionTitle("History").padding(.top, 19)
                     navRow(.log, title: "Action log", symbol: "clock.arrow.circlepath")
                 }.padding(.horizontal, 10)
@@ -172,17 +225,18 @@ struct ContentView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            if model.refreshing || model.running != nil {
+            if model.refreshing || model.running != nil || model.ruleBusy {
                 ProgressView().controlSize(.mini)
             } else {
                 Image(systemName: "clock").foregroundStyle(.secondary)
             }
             if let running = model.running { Text("\(running.kind.rawValue) · \(running.targetName)…") }
+            else if model.ruleBusy { Text("Updating remembered drives…") }
             else if let snapshot = model.snapshot { Text("Status checked \(snapshot.date.formatted(date: .omitted, time: .standard))") }
             else { Text("Reading system status…") }
             Spacer()
             Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                .keyboardShortcut("r").disabled(model.refreshing || model.running != nil)
+                .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
     }
 }
