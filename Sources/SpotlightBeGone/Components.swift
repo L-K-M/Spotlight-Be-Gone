@@ -8,6 +8,8 @@ extension Color {
     static let fieldGround = adaptive(light: 0xF4EFDf, dark: 0x1C2925)
     static let cardFill = adaptive(light: 0xFFFCF3, dark: 0x283830)
     static let fieldRule = adaptive(light: 0xCECAB4, dark: 0x4F6154)
+    // Lighter than system red so it stays legible on the dark button bezel.
+    static let destructive = adaptive(light: 0xFF3B30, dark: 0xFF6B5C)
 
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -124,6 +126,7 @@ struct ActionRow: View {
     let button: String
     var destructive = false
     let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         HStack(spacing: 16) {
@@ -133,7 +136,9 @@ struct ActionRow: View {
             }
             Spacer(minLength: 2)
             Button(action: action) {
-                Text(button).foregroundStyle(destructive ? Color.red : Color.primary)
+                // A disabled destructive action looks like any other disabled button, so an
+                // available one cannot be mistaken for it in Dark mode.
+                Text(button).foregroundStyle(destructive && isEnabled ? Color.destructive : Color.primary)
             }
             .accessibilityLabel(title)
         }.padding(.horizontal, 16).padding(.vertical, 13)
