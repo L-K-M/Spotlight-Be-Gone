@@ -88,6 +88,8 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
+    let report: String
+    @State private var copied = false
 
     // Entries survive relaunches, so an older one needs its day as well as its time.
     private static func timestamp(_ date: Date) -> String {
@@ -100,6 +102,22 @@ struct LogView: View {
         VStack(alignment: .leading, spacing: 24) {
             PageHeader(symbol: "clock.arrow.circlepath", title: "Action log",
                        subtitle: "The last \(ActivityLogStore.limit) changes on this Mac, newest first.")
+            HStack(spacing: 10) {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(report, forType: .string)
+                    copied = true
+                } label: {
+                    Label("Copy diagnostic report", systemImage: "doc.on.doc")
+                }
+                .help("Copy the current status as text for a bug report. Volume identifiers are not included.")
+                if copied { Text("Copied").foregroundStyle(.secondary) }
+            }
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { copied = false }
+            }
             if entries.isEmpty {
                 ContentUnavailableView("No actions yet", systemImage: "list.bullet.rectangle",
                                        description: Text("Volume and service changes will appear here."))
