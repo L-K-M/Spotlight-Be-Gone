@@ -1,7 +1,7 @@
 import SwiftUI
 import SpotlightCore
 
-struct ActivityEntry: Identifiable {
+struct ActivityEntry: Identifiable, Codable {
     let id = UUID()
     let date = Date()
     let request: OperationRequest
@@ -33,7 +33,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var refreshing = false
     @Published private(set) var running: OperationRequest?
-    @Published private(set) var entries: [ActivityEntry] = []
+    @Published private(set) var entries: [ActivityEntry] =
+        ActivityLogStore.load(ActivityEntry.self, from: ActivityLogStore.defaultURL)
     @Published var notice: ActivityEntry?
     @Published private(set) var rules: [RememberedDrive] = []
     @Published private(set) var ruleBusy = false
@@ -127,6 +128,8 @@ final class AppModel: ObservableObject {
         let outcome = request.outcome(for: result, snapshot: observed)
         let entry = ActivityEntry(request: request, outcome: outcome, result: result)
         entries.insert(entry, at: 0)
+        // The in-memory log still covers this session if the file cannot be written.
+        try? ActivityLogStore.save(entries, to: ActivityLogStore.defaultURL)
         notice = entry
         if remember, request.kind == .stopIndexing, outcome == .verified, let volume = request.volume {
             do { try await IndexingRules.remember(volume) }
