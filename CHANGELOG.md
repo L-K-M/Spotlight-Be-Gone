@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- In dark mode the CPU page header is printed on dark field paper instead of
+  a bright cream card. Status dots use the theme's leaf and ochre instead of
+  system blue and teal.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume

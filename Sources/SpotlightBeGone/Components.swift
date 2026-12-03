@@ -8,6 +8,12 @@ extension Color {
     static let fieldGround = adaptive(light: 0xF4EFDf, dark: 0x1C2925)
     static let cardFill = adaptive(light: 0xFFFCF3, dark: 0x283830)
     static let fieldRule = adaptive(light: 0xCECAB4, dark: 0x4F6154)
+    /// Gold that keeps its contrast on cream cards (light) and dark cards (dark).
+    static let ochre = adaptive(light: 0xC8901A, dark: 0xF3C452)
+    // The mascot header is printed on cream in light mode and on dark field
+    // paper in dark mode, so it does not glare in an otherwise dark window.
+    static let patchPaper = adaptive(light: 0xFFF5DD, dark: 0x2B3A31)
+    static let patchInk = adaptive(light: 0x17352D, dark: 0xFFF5DD)
 
     private static func adaptive(light: Int, dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -57,7 +63,7 @@ struct PageHeader: View {
                         .tracking(-1).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(subtitle).font(.callout)
-                    .foregroundStyle(showsMascot ? Color.evergreen.opacity(0.84) : Color.secondary)
+                    .foregroundStyle(showsMascot ? Color.patchInk.opacity(0.84) : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             if showsMascot {
@@ -67,11 +73,11 @@ struct PageHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(showsMascot ? 16 : 0)
-        .foregroundStyle(showsMascot ? Color.evergreen : Color.primary)
+        .foregroundStyle(showsMascot ? Color.patchInk : Color.primary)
         .background {
             if showsMascot {
-                RoundedRectangle(cornerRadius: 10).fill(Color.fieldPaper)
-                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.evergreen.opacity(0.35)) }
+                RoundedRectangle(cornerRadius: 10).fill(Color.patchPaper)
+                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.patchInk.opacity(0.35)) }
             }
         }
         .accessibilityElement(children: .combine)

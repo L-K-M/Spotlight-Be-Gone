@@ -19,7 +19,7 @@ struct CPUView: View {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),
                                symbol: "ladybug", tint: .leaf)
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
-                               symbol: "cpu", tint: .blue)
+                               symbol: "cpu", tint: .ochre)
                 }
                 Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
                     .font(.caption).foregroundStyle(.secondary)
