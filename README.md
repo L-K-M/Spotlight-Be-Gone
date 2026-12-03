@@ -15,7 +15,7 @@ The app reads system status on launch. Each change has a confirmation that shows
 
 ## Build from source
 
-Use macOS 14 or later with Xcode or the Swift 5.9+ command line tools.
+Use macOS 14 or later with Xcode 16 or the Swift 6.0+ command line tools. The package compiles in the Swift 6 language mode, so a data race is a build error.
 
 ```sh
 scripts/build.sh            # build dist/Spotlight Be Gone.app and show it in Finder

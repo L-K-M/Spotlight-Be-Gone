@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package compiles in the Swift 6 language mode, so a data race is a build
+  error for every target. Building from source now needs Swift 6.0 or later
+  (Xcode 16); the app still runs on macOS 14 or later.
+
 ### Fixed
 
 - **Remembered drives** keeps listing the healthy rules when one saved rule is
