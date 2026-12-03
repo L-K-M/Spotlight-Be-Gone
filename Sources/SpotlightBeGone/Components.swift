@@ -181,10 +181,16 @@ struct ActionRow: View {
                 Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 2)
-            Button(action: action) {
-                // A disabled destructive action looks like any other disabled button, so an
-                // available one cannot be mistaken for it in Dark mode.
-                Text(button).foregroundStyle(destructive && isEnabled ? Color.destructive : Color.primary)
+            Button(role: destructive ? .destructive : nil, action: action) {
+                // An explicit colour overrides the system's disabled styling, even
+                // `Color.primary`, and macOS does not tint destructive push buttons by
+                // itself. Apply red only while the row is enabled; otherwise leave the
+                // label to the system, which dims it when the row is disabled.
+                if destructive && isEnabled {
+                    Text(button).foregroundStyle(Color.destructive)
+                } else {
+                    Text(button)
+                }
             }
             .accessibilityLabel(title)
         }.padding(.horizontal, 16).padding(.vertical, 13)
