@@ -169,7 +169,8 @@ final class CPUMonitor: ObservableObject {
         do {
             let sample = try await sampler.next()
             guard !Task.isCancelled else { return }
-            if let previous = history.last, sample.date.timeIntervalSince(previous.date) > 6 || sample.date <= previous.date {
+            if let previous = history.last,
+               sample.date.timeIntervalSince(previous.date) > CPUSample.maximumInterval || sample.date <= previous.date {
                 history.removeAll()
             }
             history.removeAll { sample.date.timeIntervalSince($0.date) > 60 }

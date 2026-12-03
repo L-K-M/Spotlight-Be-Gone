@@ -42,8 +42,9 @@ public struct CPUSample: Identifiable, Sendable {
 
     /// The monitor samples every three seconds while the window is visible. A
     /// longer gap means the window was hidden; averaging over it would not be the
-    /// short interval the page describes, so such a baseline is not used.
-    static let maximumInterval: Double = 10
+    /// short interval the page describes, so such a baseline is not used. The
+    /// CPU page starts a new history after the same gap.
+    public static let maximumInterval: Double = 10
 
     struct ProcessRow: Equatable {
         let pid: Int32
