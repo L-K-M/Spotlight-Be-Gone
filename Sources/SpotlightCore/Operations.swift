@@ -206,11 +206,11 @@ extension OperationRequest {
             return .install
         case .cancelled:
             return .none
+        // The banner shows two lines, so keep the remedy within them at the minimum window width.
         case .failed:
-            return .skipped("Indexing could not be turned off, so this drive was not remembered.")
+            return .skipped("Not remembered: indexing could not be turned off. Turn it off again to remember this drive.")
         case .unconfirmed, .requested:
-            return .skipped("Spotlight did not confirm that indexing is off, so this drive was not remembered. "
-                            + "Once the disk shows indexing off, choose Keep off… to remember it.")
+            return .skipped("Not remembered: Spotlight did not confirm indexing is off. Choose Keep off… once the disk shows Off.")
         }
     }
 }

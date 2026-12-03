@@ -43,7 +43,8 @@ final class OperationTests: XCTestCase {
             guard case .skipped(let reason) = stop.rememberFollowUp(requested: true, outcome: outcome) else {
                 return XCTFail("A requested rule must not be dropped silently after \(outcome.rawValue).")
             }
-            XCTAssertTrue(reason.contains("not remembered"), reason)
+            XCTAssertTrue(reason.hasPrefix("Not remembered:"), reason)
+            XCTAssertLessThanOrEqual(reason.count, 110, "The banner shows two lines at the minimum window width.")
         }
         for outcome in [OperationOutcome.verified, .unconfirmed, .failed, .cancelled, .requested] {
             XCTAssertEqual(stop.rememberFollowUp(requested: false, outcome: outcome), .none)
