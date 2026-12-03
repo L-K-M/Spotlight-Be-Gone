@@ -10,10 +10,24 @@ struct CPUView: View {
 
     private var latest: CPUSample? { monitor.error == nil ? monitor.history.last : nil }
 
+    // About ten seconds of samples, so one busy reading does not flip the mood.
+    private var mood: PestMood {
+        let recent = monitor.error == nil ? monitor.history.suffix(3).map(\.indexerCPU) : []
+        return PestMood.from(recentIndexerCPU: recent, volumes: snapshot?.volumes)
+    }
+
+    private var verdict: String {
+        switch mood {
+        case .gone: return "Indexing is off on every disk. The bug is gone."
+        case .scurrying: return "Spotlight’s indexer is busy. Its processes are listed below."
+        case .resting: return "Live CPU use of Spotlight’s indexing processes on this Mac."
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            PageHeader(symbol: "waveform.path.ecg", title: "CPU activity",
-                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.", showsMascot: true)
+            PageHeader(symbol: "waveform.path.ecg", title: "CPU activity", subtitle: verdict,
+                       showsMascot: true, mood: mood, moodPulse: monitor.history.last?.date)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),

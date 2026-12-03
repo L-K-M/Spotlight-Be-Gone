@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The CPU page's pest-control badge reacts to Spotlight: the cockroach
+  scurries briefly after each sample that finds the indexer busy, rests while
+  it is quiet, and lies belly up under a "BE GONE" stamp once no visible disk
+  has indexing on. The header line says which. It respects Reduce Motion and
+  animates only in short bursts, so the mascot itself stays cheap.
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
@@ -55,3 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workflow that publishes universal (Apple silicon and Intel) zip and disk
   image downloads; Dependabot; the GLM review workflow; and the `AGENTS.md`
   and `CLAUDE.md` agent briefs.
+
+### Changed
+
+- The CPU page subtitle no longer names App Tamer; the README keeps that
+  reference.
