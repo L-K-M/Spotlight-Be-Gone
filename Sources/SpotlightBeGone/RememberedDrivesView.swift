@@ -60,8 +60,13 @@ struct RememberedDrivesView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(verbatim: rule.name).font(.headline)
                                 Text(connection(for: matches)).font(.callout).foregroundStyle(.secondary)
-                                Label(rule.ruleStatus, systemImage: needsAttention(rule) ? "exclamationmark.triangle" : "checkmark.circle")
-                                    .font(.caption).foregroundStyle(needsAttention(rule) ? Color.orange : Color.secondary)
+                                Label {
+                                    Text(rule.ruleStatus).foregroundStyle(.secondary)
+                                } icon: {
+                                    Image(systemName: statusSymbol(for: rule))
+                                        .foregroundStyle(needsAttention(rule) ? Color.orange : Color.secondary)
+                                }
+                                .font(.caption)
                                 if rule.requiresApproval {
                                     Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                                         .buttonStyle(.link).font(.caption)
@@ -96,6 +101,11 @@ struct RememberedDrivesView: View {
         guard let matches else { return "Checking connection…" }
         if matches.count > 1 { return "\(matches.count) connected volumes share this ID" }
         return matches.first.map { "Connected · \($0.path)" } ?? "Disconnected"
+    }
+
+    private func statusSymbol(for rule: RememberedDrive) -> String {
+        if needsAttention(rule) { return "exclamationmark.triangle" }
+        return rule.lastExitStatus == nil ? "clock" : "checkmark.circle"
     }
 
     private func needsAttention(_ rule: RememberedDrive) -> Bool {

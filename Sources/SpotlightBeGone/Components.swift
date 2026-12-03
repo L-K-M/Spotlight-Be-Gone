@@ -132,10 +132,8 @@ struct ActionRow: View {
                 Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 2)
-            Button(action: action) {
-                Text(button).foregroundStyle(destructive ? Color.red : Color.primary)
-            }
-            .accessibilityLabel(title)
+            Button(button, role: destructive ? .destructive : nil, action: action)
+                .accessibilityHint(detail)
         }.padding(.horizontal, 16).padding(.vertical, 13)
     }
 }

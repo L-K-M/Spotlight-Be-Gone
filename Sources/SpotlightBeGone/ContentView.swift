@@ -74,7 +74,8 @@ struct ContentView: View {
                 if let entry = model.notice, page != .log {
                     HStack(spacing: 10) {
                         Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
-                        Text("\(entry.request.kind.rawValue) · \(entry.outcome.rawValue)").lineLimit(2)
+                        let summary = "\(entry.request.kind.rawValue) · \(entry.request.targetName) · \(entry.outcome.rawValue)"
+                        Text(verbatim: summary).lineLimit(2).help(summary)
                         Spacer()
                         Button("View log") {
                             page = .log
