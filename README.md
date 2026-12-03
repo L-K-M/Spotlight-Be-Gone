@@ -11,7 +11,7 @@ A native Mac utility for checking Spotlight CPU use, controlling indexing on ind
 
 Download the zip or disk image from the [latest release](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest) and move **Spotlight Be Gone.app** into Applications. It runs on Apple silicon and Intel Macs with macOS 14 or later. The app is not notarized, so macOS blocks its first launch: on macOS 15 or later, try to open it once, then click **Open Anyway** in **System Settings › Privacy & Security**; on macOS 14, Control-click the app and choose **Open**.
 
-The app reads system status on launch. Each change has a confirmation that shows the target and command, followed by macOS administrator authorization when required.
+The app reads system status on launch and reopens on the page you last used. ⌘1 to ⌘4 switch between CPU activity, System service, Remembered drives and the Action log, and ⌘R refreshes the status. Each change has a confirmation that shows the target and command, followed by macOS administrator authorization when required.
 
 ## Build from source
 
@@ -27,11 +27,18 @@ swift test                  # run the tests
 
 ## Follow a CPU spike
 
-**CPU activity** samples macOS process CPU estimates every three seconds while the window is open. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. Different sampling intervals can give different readings. The enabled-volume list identifies where indexing is allowed. Process CPU readings apply across the Mac.
+**CPU activity** measures how much CPU time each Spotlight process used since the previous sample, every three seconds while the window is open, or every ten seconds in the background when the menu bar item is shown. Each reading is the change in a process's accumulated CPU time, as in Activity Monitor's CPU column, not `ps`'s average over the past minute, so a spike appears while it happens and ends when it ends. A process that started during a sample counts all of its time so far. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. The volume chips identify where indexing is allowed; choose one to manage its indexing. Process CPU readings apply across the Mac.
+
+A stamp on the badge names the pest level of the latest sample: **All clear** below 1 % Spotlight Indexer CPU, **Active** from 1 %, and **Infestation** from 25 %. The patch scurries while the level is above All clear; Reduce Motion keeps it still.
+
+## Menu bar
+
+Choose **Settings › Show Spotlight CPU in the menu bar** (⌘,) to add a menu bar item with the current Spotlight Indexer CPU. Its menu shows the indexer and tracked totals, opens the app, and quits it. While the item is shown, Spotlight Be Gone keeps running after its window is closed and measures Spotlight every ten seconds in the background, so the chart picks up where it left off when the window returns. Disk and service changes stay in the app with their confirmations. The item is off by default, and closing the window quits the app as before.
 
 ## Volume controls
 
 Choose a disk in the sidebar to see its indexing policy and whether its Spotlight index directory exists. On the startup disk, the app addresses the writable Data volume and checks both the legacy index location and the newer BootVolume store. The app checks the volume UUID and mount point before running a change. Hidden system mounts and network shares are outside the volume list.
+The list updates as soon as a disk is connected, removed or renamed.
 
 | Action | Command | Effect |
 | --- | --- | --- |
@@ -41,7 +48,7 @@ Choose a disk in the sidebar to see its indexing policy and whether its Spotligh
 | Turn on indexing | `mdutil -i on` | Restore indexing and search. |
 | Rebuild index | `mdutil -E` | Ask macOS to erase and rebuild the index on an enabled volume. Rebuilding can generate substantial CPU and disk activity. |
 
-A directory marked **Present** can belong to a disabled volume. **Unknown** means the app could not determine that state. Disabling indexing can reduce search results in Finder and apps that rely on the index.
+While the metadata service is unloaded, every volume shows **Service off** instead of a policy; load the service under **System service** before changing indexing on a disk. A directory marked **Present** can belong to a disabled volume. **Unknown** means the app could not determine that state. Disabling indexing can reduce search results in Finder and apps that rely on the index.
 
 For a non-startup volume, confirm the action and choose the disk in the macOS file panel. The app remembers that selection for the session. Indexing switches run with your account’s existing access first. If the disk requires an administrator, the app’s secure dialog shows the password or smart-card challenge from the Mac’s installed `sudo`. The bundled askpass helper runs as your login user and sends your response directly to `sudo` through its private pipe. Disk changes use the logged-in administrator account and are verified against the refreshed Spotlight policy. If macOS has denied removable-storage access to the app, review its entry in **System Settings → Privacy & Security → Files & Folders**.
 
@@ -49,7 +56,7 @@ For a non-startup volume, confirm the action and choose the disk in the macOS fi
 
 ## Remembered drives
 
-Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
+Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. The option is offered for the startup disk and for disks mounted directly in **/Volumes**, the only places the monitor can find a disk again. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
 
 macOS schedules the monitor at startup, on mounts, and every minute while the Mac is awake, even with Spotlight Be Gone closed. The monitor checks the mounted disk’s UUID and indexing state before turning indexing off. A rename preserves the rule. If multiple mounted disks share the same UUID, the monitor reports the conflict and waits.
 
@@ -65,7 +72,9 @@ If macOS still denies the background check, expand **If removable-drive access s
 
 **System service** shows whether `com.apple.metadata.mds` is registered and running, its persistent launch policy, and System Integrity Protection status. **Unload** and **Load** control the current registration using `launchctl bootout` and `bootstrap`. **Disable** and **Enable** change the persistent launch policy. To restore a disabled and unloaded service, enable its launch policy, load it, and then turn indexing on for the volumes you want.
 
-macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state. If macOS explicitly refuses an unload because SIP is enabled, the log explains the refusal and the app disables further unload attempts for that session while SIP remains enabled. Per-volume indexing controls remain available. The action log keeps the last 200 changes in `~/Library/Application Support/Spotlight Be Gone/Action Log.json`, so it survives a relaunch. The file stores the volume names and paths of those changes and nothing else; delete it to clear the log.
+macOS can reject changes to this protected service even after authorization. The app records the command output and refreshes the observed state after each action. **Rebuild requested** records acceptance of the command. **Verified** indicates that the post-action check saw the requested state; the check repeats for up to three seconds before a change is reported as **Change unconfirmed**, since macOS can take a moment to apply it. If macOS explicitly refuses an unload because SIP is enabled, the log explains the refusal and the app disables further unload attempts for that session while SIP remains enabled. Per-volume indexing controls remain available. The action log keeps the last 200 changes in `~/Library/Application Support/Spotlight Be Gone/Action Log.json`, so it survives a relaunch. The file stores the volume names and paths of those changes and nothing else; delete it to clear the log.
+
+**Copy diagnostic report** at the top of the **Action log** page puts the current read-only status on the clipboard as text for a bug report: the app and macOS versions, the service state, the latest CPU sample, each volume's name, path and indexing policy, and the remembered drives. Volume identifiers are not included.
 
 ## References
 
