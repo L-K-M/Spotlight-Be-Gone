@@ -20,7 +20,8 @@ final class CPUTests: XCTestCase {
                20.0 /usr/libexec/spotlightknowledged.other
             """), at: date)
         XCTAssertEqual(sample.date, date)
-        XCTAssertEqual(sample.families.map(\.name), ["Spotlight Indexer", "mds", "corespotlightd", "spotlightknowledged.updater", "mds_stores", "spotlightknowledged.importer"])
+        XCTAssertEqual(sample.families.map(\.name), ["Spotlight Indexer", "corespotlightd", "mds", "mds_stores",
+                                                   "spotlightknowledged.importer", "spotlightknowledged.updater"])
         XCTAssertEqual(sample.indexerCount, 3)
         XCTAssertEqual(sample.indexerCPU, 120.3, accuracy: 0.001)
         XCTAssertEqual(sample.total, 135.4, accuracy: 0.001)

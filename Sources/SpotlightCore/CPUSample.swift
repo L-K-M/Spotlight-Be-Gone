@@ -61,9 +61,10 @@ public struct CPUSample: Identifiable, Sendable {
         var families: [CPUFamily] = totals.map { name, value in
             CPUFamily(name: name, count: value.count, percent: value.percent)
         }
+        // A fixed order keeps a family on the same row from sample to sample.
         families.sort { left, right in
-            if left.percent == right.percent { return left.name < right.name }
-            return left.percent > right.percent
+            if (left.name == Self.indexerName) != (right.name == Self.indexerName) { return left.name == Self.indexerName }
+            return left.name < right.name
         }
         return CPUSample(date: date, families: families)
     }
