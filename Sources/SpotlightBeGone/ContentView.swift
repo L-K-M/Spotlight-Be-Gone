@@ -120,7 +120,8 @@ struct ContentView: View {
                             }
                         case .service:
                             if let service = model.snapshot?.service {
-                                ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP,
+                                ServiceView(service: service, sample: cpu.history.last,
+                                            unloadBlockedBySIP: model.unloadBlockedBySIP,
                                             request: { pending = .operation(OperationRequest($0)) },
                                             refresh: { Task { await model.refresh() } })
                                     .disabled(model.running != nil || model.ruleBusy)
