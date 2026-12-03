@@ -51,6 +51,45 @@ private enum PendingChange: Identifiable {
     }
 }
 
+private struct SidebarRow: View {
+    let title: String
+    let symbol: String
+    let subtitle: String?
+    let active: Bool
+    let shortcut: KeyEquivalent?
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        if let shortcut { button.keyboardShortcut(shortcut, modifiers: .command) } else { button }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 17).font(.system(size: 15))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 13, weight: active ? .semibold : .medium))
+                        .lineLimit(subtitle == nil ? 1 : 2).truncationMode(.middle).minimumScaleFactor(0.9)
+                    if let subtitle {
+                        Text(subtitle).font(.caption)
+                            .foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(active ? Color.evergreen : Color.fieldPaper)
+            .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
+            .background(active ? Color.marigold : (hovered ? Color.fieldPaper.opacity(0.12) : .clear),
+                        in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var model = AppModel()
@@ -179,7 +218,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                    Image(nsImage: Self.appIcon).resizable().frame(width: 52, height: 52)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: -3) {
                         Text("Spotlight").font(.system(size: 14, weight: .bold, design: .serif))
@@ -223,7 +262,7 @@ struct ContentView: View {
                 Text(appVersion.map { "\(system) · v\($0)" } ?? system)
             }.font(.caption).foregroundStyle(.white.opacity(0.7)).padding(.horizontal, 22).padding(.vertical, 16)
         }
-        .frame(width: 214).frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(width: 224).frame(maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(.white)
         .background(LinearGradient(colors: [.evergreen, Color(red: 0.06, green: 0.18, blue: 0.16)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
@@ -244,33 +283,17 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
     private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil,
                         shortcut: KeyEquivalent? = nil) -> some View {
-        let active = page == destination
-        let button = Button {
+        SidebarRow(title: title, symbol: symbol, subtitle: subtitle, active: page == destination, shortcut: shortcut) {
             page = destination
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).frame(width: 17).font(.system(size: 15))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: active ? .semibold : .medium)).lineLimit(2)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76)) }
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(active ? Color.evergreen : Color.fieldPaper)
-            .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
-            .background(active ? Color.marigold : .clear, in: RoundedRectangle(cornerRadius: 7))
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-        // Volume rows come and go, so only the fixed pages get ⌘ shortcuts.
-        if let shortcut {
-            button.keyboardShortcut(shortcut, modifiers: .command)
-        } else {
-            button
         }
     }
+
+    // The bundled icon stays put when LaunchServices has not registered the app yet,
+    // as after a direct launch of the executable, where the system hands back a folder.
+    private static let appIcon: NSImage = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+        .flatMap(NSImage.init(contentsOf:)) ?? NSApp.applicationIconImage
 
     private var loading: some View {
         HStack { ProgressView().controlSize(.small); Text("Reading Spotlight status…") }
