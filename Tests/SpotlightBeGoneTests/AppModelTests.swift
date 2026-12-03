@@ -11,8 +11,19 @@ final class AppModelTests: XCTestCase {
         path: "/Volumes/Spotlight Be Gone Test Missing Disk", name: "Missing disk", uuid: nil,
         indexing: .enabled, indexingDetail: "", store: .unknown))
 
+    // A fresh, empty log for each test, so the real action log is never read or written.
+    private let log = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        .appendingPathComponent("Action Log.json")
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: log.deletingLastPathComponent())
+        try await super.tearDown()
+    }
+
     func testAConfirmedChangeWaitsForABackgroundRefreshInsteadOfBeingDropped() async {
-        let model = AppModel()
+        let model = AppModel(logURL: log)
+        XCTAssertTrue(model.entries.isEmpty)
         let refresh = Task { await model.refresh() }
         for _ in 0..<1000 where !model.refreshing { await Task.yield() }
         XCTAssertTrue(model.refreshing, "The background refresh should be running.")
@@ -22,6 +33,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.entries.count, 1, "The confirmed change must run, not be dropped.")
         XCTAssertEqual(model.entries.first?.outcome, .failed)
         XCTAssertFalse(model.refreshing)
+        XCTAssertEqual(ActivityLogStore.load(ActivityEntry.self, from: log).count, 1, "The entry is saved to the given log.")
         await refresh.value
     }
 }
