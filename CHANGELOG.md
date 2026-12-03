@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The action log keeps the last 200 changes across relaunches in
   `~/Library/Application Support/Spotlight Be Gone/Action Log.json`.
+
+- The sidebar reopens on the page that was last used, falling back to CPU
+  activity when that disk is not connected. ⌘1 to ⌘4 switch between the fixed
+  pages, and the sidebar footer shows the app version next to macOS.
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected

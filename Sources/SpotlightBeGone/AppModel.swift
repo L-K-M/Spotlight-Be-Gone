@@ -8,6 +8,8 @@ struct ActivityEntry: Identifiable, Codable {
     let outcome: OperationOutcome
     let result: CommandResult
 
+    private enum CodingKeys: String, CodingKey { case date, request, outcome, result }
+
     var unloadDeniedBySIP: Bool {
         guard request.kind == .unloadService, outcome == .failed else { return false }
         return result.output.localizedCaseInsensitiveContains("operation not permitted while system integrity protection is engaged")
