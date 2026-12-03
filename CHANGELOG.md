@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package compiles in the Swift 6 language mode, so a data race is a build
+  error for every target. Building from source now needs Swift 6.0 or later
+  (Xcode 16); the app still runs on macOS 14 or later.
+
 ### Fixed
 
 - The window no longer re-renders every page on each 3-second CPU sample; only
@@ -18,9 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Remembered drives** keeps listing the healthy rules when one saved rule is
   unreadable or has an unexpected format. The problem is shown on that rule,
   which can still be forgotten. Earlier, one such file hid every rule.
+- A confirmed change no longer disappears silently when the periodic status
+  refresh happened to be running. The action waits for that refresh to finish,
+  so the refresh cannot publish a stale snapshot over the action's result.
 
 ### Added
 
+- The action log keeps the last 200 changes across relaunches in
+  `~/Library/Application Support/Spotlight Be Gone/Action Log.json`.
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
