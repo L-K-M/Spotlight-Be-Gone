@@ -38,7 +38,7 @@ struct ConfirmView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(request.targetName).font(.headline)
                 if request.kind == .eraseIndex {
-                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Measurement pending"))
+                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Unmeasured"))
                         .font(.callout.weight(.medium))
                     if case .measured = request.indexSize {
                         Text(request.indexSize?.detail ?? "").font(.caption).foregroundStyle(.secondary)
