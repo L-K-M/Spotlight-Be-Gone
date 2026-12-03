@@ -39,16 +39,26 @@ final class AppModel: ObservableObject {
     @Published private(set) var ruleBusy = false
     @Published private(set) var ruleError: String?
     private var ruleActionError: String?
+    // A confirmed action waits for a refresh that is already reading the system, so
+    // the refresh cannot publish a pre-action snapshot over the action's own result.
+    private var refreshInFlight: Task<Void, Never>?
 
     var unloadBlockedBySIP: Bool {
         snapshot?.service.sip == "Enabled" && entries.contains(where: \.unloadDeniedBySIP)
     }
 
     func refresh() async {
-        guard !refreshing, running == nil, !ruleBusy else { return }
+        guard refreshInFlight == nil, running == nil, !ruleBusy else { return }
         refreshing = true
-        defer { refreshing = false }
-        await refreshState()
+        let task = Task { await refreshState() }
+        refreshInFlight = task
+        await task.value
+        refreshInFlight = nil
+        refreshing = false
+    }
+
+    private func waitForRefresh() async {
+        if let pending = refreshInFlight { await pending.value }
     }
 
     private func refreshState() async {
@@ -78,7 +88,8 @@ final class AppModel: ObservableObject {
     }
 
     private func changeRule(_ change: () async throws -> Void) async {
-        guard running == nil, !refreshing, !ruleBusy else { return }
+        await waitForRefresh()
+        guard running == nil, !ruleBusy else { return }
         ruleBusy = true
         defer { ruleBusy = false }
         ruleActionError = nil
@@ -88,7 +99,8 @@ final class AppModel: ObservableObject {
     }
 
     func apply(_ request: OperationRequest, remember: Bool) async {
-        guard running == nil, !refreshing, !ruleBusy else { return }
+        await waitForRefresh()
+        guard running == nil, !ruleBusy else { return }
         if request.kind == .unloadService && unloadBlockedBySIP { return }
         running = request
         defer { running = nil }

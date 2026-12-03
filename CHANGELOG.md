@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Remembered drives** keeps listing the healthy rules when one saved rule is
   unreadable or has an unexpected format. The problem is shown on that rule,
   which can still be forgotten. Earlier, one such file hid every rule.
+- A confirmed change no longer disappears silently when the periodic status
+  refresh happened to be running. The action waits for that refresh to finish,
+  so the refresh cannot publish a stale snapshot over the action's result.
 
 ### Added
 
