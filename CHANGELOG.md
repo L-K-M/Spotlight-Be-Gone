@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- One unreadable line in the process list no longer blanks the CPU cards and
+  process table for that sample.
+- **Remembered drives** keeps listing the healthy rules when one saved rule is
+  unreadable or has an unexpected format. The problem is shown on that rule,
+  which can still be forgotten. Earlier, one such file hid every rule.
+
 ### Changed
 
 - **CPU activity** now measures the CPU time each Spotlight process used in
@@ -15,11 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showing load long after indexing stopped and smeared short bursts.
   **System service** shows the same live worker reading, and the status
   refresh no longer runs its own `ps` every 15 seconds.
-
-### Fixed
-
-- One unreadable line in the process list no longer blanks the CPU cards and
-  process table for that sample.
 
 ### Added
 
