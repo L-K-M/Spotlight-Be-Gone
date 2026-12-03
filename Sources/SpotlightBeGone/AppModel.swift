@@ -67,17 +67,20 @@ final class AppModel: ObservableObject {
         }
         refreshing = true
         showsRefreshProgress = trigger == .user
+        // Clear the state in the same main-actor step that ends the loop. Cleared
+        // after `await task.value` instead, a refresh the user asks for in between
+        // would see one in flight, ask for another read, and be dropped.
         let task = Task {
             repeat {
                 refreshRequestedDuringRefresh = false
                 await refreshState()
             } while refreshRequestedDuringRefresh
+            refreshInFlight = nil
+            refreshing = false
+            showsRefreshProgress = false
         }
         refreshInFlight = task
         await task.value
-        refreshInFlight = nil
-        refreshing = false
-        showsRefreshProgress = false
     }
 
     private func waitForRefresh() async {
