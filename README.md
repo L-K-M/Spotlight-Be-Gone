@@ -27,7 +27,7 @@ swift test                  # run the tests
 
 ## Follow a CPU spike
 
-**CPU activity** samples macOS process CPU estimates every three seconds while the window is open. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. Different sampling intervals can give different readings. The enabled-volume list identifies where indexing is allowed. Process CPU readings apply across the Mac.
+**CPU activity** samples macOS process CPU estimates every three seconds while the window is open. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. Different sampling intervals can give different readings. The volume chips identify where indexing is allowed; choose one to manage its indexing. Process CPU readings apply across the Mac.
 
 A stamp on the badge names the pest level of the latest sample: **All clear** below 1 % Spotlight Indexer CPU, **Active** from 1 %, and **Infestation** from 25 %. The patch scurries while the level is above All clear; Reduce Motion keeps it still.
 

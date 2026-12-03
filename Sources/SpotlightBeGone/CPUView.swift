@@ -22,6 +22,7 @@ struct CPUView: View {
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
                                symbol: "cpu", tint: .blue)
                 }
+                volumeChips
                 Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -30,9 +31,6 @@ struct CPUView: View {
             }
             ActionGroup(title: "Process breakdown") {
                 breakdown
-            }
-            ActionGroup(title: "Volumes with indexing enabled") {
-                volumeLinks
             }
         }
     }
@@ -124,26 +122,32 @@ struct CPUView: View {
         }
     }
 
+    // The volumes fit on one line under the figures, so the process table stays in
+    // view at the default window size.
     @ViewBuilder
-    private var volumeLinks: some View {
+    private var volumeChips: some View {
         let enabled = snapshot?.volumes.filter { $0.indexing == .enabled } ?? []
         if enabled.isEmpty {
             Text(snapshot == nil ? "Checking volume indexing…" : "No visible volume reports indexing enabled.")
-                .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                .font(.caption).foregroundStyle(.secondary)
         } else {
-            ForEach(enabled) { volume in
-                if volume.id != enabled.first?.id { Divider() }
-                Button { selectVolume(volume) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: volume.path == "/" ? "internaldrive" : "externaldrive").foregroundStyle(Color.leaf)
-                        Text(verbatim: volume.name)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(enabled) { volume in
+                    Button { selectVolume(volume) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: volume.path == "/" ? "internaldrive" : "externaldrive")
+                                .foregroundStyle(Color.leaf).font(.callout)
+                            Text(verbatim: volume.name).lineLimit(1).truncationMode(.middle)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Color.cardFill, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.fieldRule))
+                        .contentShape(Capsule())
                     }
-                    .padding(14).contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .help("Manage indexing on \(volume.name)")
+                    .accessibilityLabel("Manage indexing on \(volume.name)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Manage indexing on \(volume.name)")
             }
         }
     }
