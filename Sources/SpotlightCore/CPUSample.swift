@@ -47,17 +47,20 @@ public struct CPUSample: Identifiable, Sendable {
         let rows = result.output.split(whereSeparator: \.isNewline)
         guard !rows.isEmpty else { throw CPUReadError.unreadable }
 
+        // A process that exits mid-read can leave a malformed row behind. Skip those
+        // rows; only a table with no parseable row at all is an unreadable sample.
         var totals: [String: (count: Int, percent: Double)] = [:]
+        var validRows = 0
         for row in rows {
             let fields = row.trimmingCharacters(in: .whitespaces).split(maxSplits: 1, whereSeparator: \.isWhitespace)
-            guard fields.count == 2, let value = Double(fields[0]), value.isFinite, value >= 0 else {
-                throw CPUReadError.unreadable
-            }
+            guard fields.count == 2, let value = Double(fields[0]), value.isFinite, value >= 0 else { continue }
+            validRows += 1
             let path = fields[1].trimmingCharacters(in: .whitespaces)
             guard let name = knownExecutables[path] else { continue }
             let previous = totals[name, default: (0, 0)]
             totals[name] = (previous.count + 1, previous.percent + value)
         }
+        guard validRows > 0 else { throw CPUReadError.unreadable }
         var families: [CPUFamily] = totals.map { name, value in
             CPUFamily(name: name, count: value.count, percent: value.percent)
         }

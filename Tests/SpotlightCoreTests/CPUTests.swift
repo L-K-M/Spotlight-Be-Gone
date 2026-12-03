@@ -35,4 +35,17 @@ final class CPUTests: XCTestCase {
             XCTAssertThrowsError(try CPUSample.parse(.init(status: 0, output: input)))
         }
     }
+
+    func testOneMalformedRowDoesNotFailTheWholeSample() throws {
+        let sample = try CPUSample.parse(.init(status: 0, output: """
+            9.9 \(support)/mds
+            a process exited mid-read
+            80.1 \(support)/mdworker_shared
+            12.0
+            0.3 /usr/bin/true
+        """))
+        XCTAssertEqual(sample.families.map(\.name), ["Spotlight Indexer", "mds"])
+        XCTAssertEqual(sample.indexerCPU, 80.1, accuracy: 0.001)
+        XCTAssertEqual(sample.total, 90.0, accuracy: 0.001)
+    }
 }

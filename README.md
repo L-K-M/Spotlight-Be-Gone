@@ -29,6 +29,8 @@ swift test                  # run the tests
 
 **CPU activity** samples macOS process CPU estimates every three seconds while the window is open. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. Different sampling intervals can give different readings. The enabled-volume list identifies where indexing is allowed. Process CPU readings apply across the Mac.
 
+The page also shows a **pest level** for the indexer: Quiet below 25% of one core, Nuisance up to one core, and Infestation above one full core, based on the worst of the last few samples so a single spike still registers. A failed sample keeps the last good reading on screen and shows the error as a note.
+
 ## Volume controls
 
 Choose a disk in the sidebar to see its indexing policy and whether its Spotlight index directory exists. On the startup disk, the app addresses the writable Data volume and checks both the legacy index location and the newer BootVolume store. The app checks the volume UUID and mount point before running a change. Hidden system mounts and network shares are outside the volume list.

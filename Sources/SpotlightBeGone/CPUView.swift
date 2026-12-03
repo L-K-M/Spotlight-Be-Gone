@@ -8,7 +8,14 @@ struct CPUView: View {
     let snapshot: Snapshot?
     let selectVolume: (Volume) -> Void
 
-    private var latest: CPUSample? { monitor.error == nil ? monitor.history.last : nil }
+    // A single failed sample must not blank the page; the last good sample stays up
+    // and the error is shown as a caption instead.
+    private var latest: CPUSample? { monitor.history.last }
+
+    private var pestLevel: PestLevel? {
+        guard latest != nil else { return nil }
+        return PestLevel.sustained(indexerCPU: monitor.history.map(\.indexerCPU))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -17,9 +24,21 @@ struct CPUView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),
-                               symbol: "ladybug", tint: .leaf)
+                               symbol: "ladybug", tint: pestLevel == .swarm ? .red : .leaf)
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
                                symbol: "cpu", tint: .blue)
+                }
+                if let level = pestLevel {
+                    HStack(spacing: 8) {
+                        Label(level.rawValue, systemImage: level.symbol)
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(level == .swarm ? .red : level == .nuisance ? .orange : .leaf)
+                        Text(level.explanation).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if let error = monitor.error {
+                    Text(error).font(.caption).foregroundStyle(.orange)
                 }
                 Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
                     .font(.caption).foregroundStyle(.secondary)

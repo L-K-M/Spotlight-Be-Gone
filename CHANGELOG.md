@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Pest level** on the CPU activity page: Quiet, Nuisance, or Infestation from
+  the Spotlight Indexer CPU reading (one core = 100%), using the worst of the
+  last few samples so a single spike registers.
+
+### Fixed
+
+- A single malformed row in the `ps` process table no longer fails the whole
+  CPU sample; only a completely unreadable table is an error.
+- One failed CPU sample no longer blanks the CPU activity page; the last good
+  sample stays visible and the error is shown as a note.
+
 - **Remembered drives** saves an indexing-off rule for each selected volume
   UUID. The dedicated Spotlight Drive Monitor checks on startup, reconnect,
   and at one-minute intervals while the Mac is awake. Its panel shows connected
