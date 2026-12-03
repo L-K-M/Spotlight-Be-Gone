@@ -13,7 +13,8 @@ struct CPUView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(symbol: "waveform.path.ecg", title: "CPU activity",
-                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.", showsMascot: true)
+                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.",
+                       showsMascot: true, pestLevel: latest?.pestLevel)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),
@@ -21,6 +22,7 @@ struct CPUView: View {
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
                                symbol: "cpu", tint: .ochre)
                 }
+                volumeChips
                 Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -30,16 +32,15 @@ struct CPUView: View {
             ActionGroup(title: "Process breakdown") {
                 breakdown
             }
-            ActionGroup(title: "Volumes with indexing enabled") {
-                volumeLinks
-            }
         }
     }
 
     @ViewBuilder
     private var historyChart: some View {
         if let newest = monitor.history.last {
-            let start = newest.date.addingTimeInterval(-60)
+            // Grow the window with the first minute of history so a fresh chart is not mostly empty.
+            let span = max(6, min(60, newest.date.timeIntervalSince(monitor.history.first?.date ?? newest.date)))
+            let start = newest.date.addingTimeInterval(-span)
             let peak = monitor.history.map(\.indexerCPU).max() ?? 0
             let ceiling = [5.0, 10, 25, 50, 100].first(where: { $0 >= peak }) ?? (ceil(peak / 100) * 100)
             VStack(alignment: .leading, spacing: 8) {
@@ -57,9 +58,13 @@ struct CPUView: View {
                 .chartXScale(domain: start...newest.date)
                 .chartYScale(domain: 0...ceiling)
                 .chartXAxis {
-                    AxisMarks(values: [start, newest.date.addingTimeInterval(-30), newest.date]) { value in
+                    AxisMarks(values: [start, newest.date.addingTimeInterval(-span / 2), newest.date]) { value in
                         AxisTick()
-                        AxisValueLabel(format: .dateTime.minute(.twoDigits).second(.twoDigits))
+                        if let date = value.as(Date.self) {
+                            // Edge labels hang inward so the newest tick's label is not clipped.
+                            let anchor: UnitPoint = date == newest.date ? .topTrailing : date == start ? .topLeading : .top
+                            AxisValueLabel(anchor: anchor) { Text(ageLabel(newest.date.timeIntervalSince(date))) }
+                        }
                     }
                 }
                 .chartYAxis {
@@ -93,6 +98,7 @@ struct CPUView: View {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 GridRow {
                     Text("Process family").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Share").gridColumnAlignment(.leading)
                     Text("Count").gridColumnAlignment(.trailing)
                     Text("CPU").gridColumnAlignment(.trailing)
                 }.foregroundStyle(.secondary).font(.caption)
@@ -102,6 +108,8 @@ struct CPUView: View {
                         Text(verbatim: family.name).lineLimit(1).truncationMode(.middle)
                             .font(family.name == CPUSample.indexerName ? .body.weight(.semibold) : .system(.callout, design: .monospaced))
                             .accessibilityLabel("\(family.name), \(family.count) processes, \(percentage(family.percent)) CPU")
+                        ShareBar(fraction: latest.total > 0 ? family.percent / latest.total : 0)
+                            .frame(width: 110).padding(.vertical, 3)
                         Text(verbatim: String(family.count)).accessibilityHidden(true)
                         Text(verbatim: percentage(family.percent)).accessibilityHidden(true)
                     }
@@ -114,28 +122,40 @@ struct CPUView: View {
         }
     }
 
+    // The volumes fit on one line under the figures, so the process table stays in
+    // view at the default window size.
     @ViewBuilder
-    private var volumeLinks: some View {
+    private var volumeChips: some View {
         let enabled = snapshot?.volumes.filter { $0.indexing == .enabled } ?? []
         if enabled.isEmpty {
             Text(snapshot == nil ? "Checking volume indexing…" : "No visible volume reports indexing enabled.")
-                .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                .font(.caption).foregroundStyle(.secondary)
         } else {
-            ForEach(enabled) { volume in
-                if volume.id != enabled.first?.id { Divider() }
-                Button { selectVolume(volume) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: volume.path == "/" ? "internaldrive" : "externaldrive").foregroundStyle(Color.leaf)
-                        Text(verbatim: volume.name)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(enabled) { volume in
+                    Button { selectVolume(volume) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: volume.path == "/" ? "internaldrive" : "externaldrive")
+                                .foregroundStyle(Color.leaf).font(.callout)
+                            Text(verbatim: volume.name).lineLimit(1).truncationMode(.middle)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Color.cardFill, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.fieldRule))
+                        .contentShape(Capsule())
                     }
-                    .padding(14).contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .help("Manage indexing on \(volume.name)")
+                    .accessibilityLabel("Manage indexing on \(volume.name)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Manage indexing on \(volume.name)")
             }
         }
+    }
+
+    // Ages instead of clock times: a minute:second tick such as "24:00" reads as a time of day.
+    private func ageLabel(_ secondsAgo: TimeInterval) -> String {
+        let seconds = Int(secondsAgo.rounded())
+        return seconds == 0 ? "now" : "\u{2212}\(seconds) s"
     }
 
     private func percentage(_ value: Double?) -> String {
@@ -145,34 +165,75 @@ struct CPUView: View {
 
 }
 
+// Each family's share of the tracked CPU; rows keep their place, so the bar carries the magnitude.
+private struct ShareBar: View {
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.fieldRule.opacity(0.35))
+                if fraction > 0 {
+                    Capsule().fill(Color.leaf).frame(width: max(4, proxy.size.width * fraction))
+                }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+}
+
 @MainActor
 final class CPUMonitor: ObservableObject {
+    private static let visibleInterval: TimeInterval = 3
+    private static let backgroundInterval: TimeInterval = 10
+    private static let window: TimeInterval = 60
+
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
+    // Each sample is the CPU used since this table was read. After two intervals of
+    // the cadence it was read at, as when the window stays hidden, the table is too
+    // old to describe the present and the next reading only resets it.
+    private var baseline: (processes: [ProcessCPUTime], date: Date, cadence: TimeInterval)?
+    private var lastSample: Date?
 
-    func sampleWhileWindowOpen() async {
-        let clock = ContinuousClock()
-        while !Task.isCancelled {
-            let nextSample = clock.now.advanced(by: .seconds(3))
-            let windowVisible = NSApp.windows.contains { window in
-                window.isVisible && !window.isMiniaturized && window.canBecomeMain && window.level == .normal
-            }
-            if !NSApp.isHidden && windowVisible {
-                await recordSample()
-            }
-            do { try await clock.sleep(until: nextSample) } catch { return }
+    private static var windowVisible: Bool {
+        !NSApp.isHidden && NSApp.windows.contains { window in
+            window.isVisible && !window.isMiniaturized && window.canBecomeMain && window.level == .normal
         }
     }
 
-    private func recordSample() async {
+    /// Measures every three seconds while the window is visible. With the menu bar
+    /// extra on and the window closed, every ten seconds, which is enough for a glance.
+    func run(samplingInBackground: @escaping @MainActor () -> Bool) async {
+        let clock = ContinuousClock()
+        while !Task.isCancelled {
+            let nextTick = clock.now.advanced(by: .seconds(Self.visibleInterval))
+            let visible = Self.windowVisible
+            let backgroundDue = lastSample.map { Date().timeIntervalSince($0) >= Self.backgroundInterval } ?? true
+            if visible || (backgroundDue && samplingInBackground()) {
+                await recordSample(visible: visible)
+            }
+            do { try await clock.sleep(until: nextTick) } catch { return }
+        }
+    }
+
+    private func recordSample(visible: Bool) async {
+        let cadence = visible ? Self.visibleInterval : Self.backgroundInterval
         do {
-            let sample = try await CPUSample.read()
+            let processes = try await ProcessCPUReader.read()
             guard !Task.isCancelled else { return }
-            if let previous = history.last, sample.date.timeIntervalSince(previous.date) > 6 || sample.date <= previous.date {
+            let now = Date()
+            lastSample = now
+            defer { baseline = (processes, now, cadence) }
+            if let baseline, now.timeIntervalSince(baseline.date) <= 2 * baseline.cadence {
+                let sample = CPUSample.delta(from: baseline.processes, to: processes,
+                                             over: now.timeIntervalSince(baseline.date), at: now)
+                history.removeAll { now.timeIntervalSince($0.date) > Self.window }
+                history.append(sample)
+            } else {
                 history.removeAll()
             }
-            history.removeAll { sample.date.timeIntervalSince($0.date) > 60 }
-            history.append(sample)
             error = nil
         } catch {
             guard !Task.isCancelled else { return }

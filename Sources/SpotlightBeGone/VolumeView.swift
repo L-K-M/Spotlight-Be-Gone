@@ -6,6 +6,7 @@ struct VolumeView: View {
     let rule: RememberedDrive?
     let remember: () -> Void
     let manageRules: () -> Void
+    let openService: () -> Void
     let request: (OperationKind, IndexSizeReading?) -> Void
 
     private struct SizeTarget: Hashable {
@@ -35,34 +36,12 @@ struct VolumeView: View {
                            tint: volume.store == .present ? .ochre : .secondary)
             }
             ActionGroup(title: "Volume controls") {
-                if volume.indexing != .enabled || rule != nil {
-                    ActionRow(title: "Turn on indexing", detail: rule == nil
-                              ? "Allow Spotlight to index and search this disk."
-                              : "Remove the saved rule and allow Spotlight to index this disk.", button: "Turn on…") {
-                        request(.startIndexing, nil)
-                    }
-                }
-                if !indexingOff {
-                    if volume.indexing != .enabled || rule != nil { Divider() }
-                    ActionRow(title: "Turn off indexing", detail: "Stop updating this disk’s file index.", button: "Turn off…") {
-                        request(.stopIndexing, nil)
-                    }
-                }
-                if let rule {
-                    Divider()
-                    ActionRow(title: "Remembered drive", detail: rule.ruleStatus, button: "Manage rule") {
-                        manageRules()
-                    }
-                } else if indexingOff {
-                    Divider()
-                    ActionRow(title: "Keep indexing off", detail: "Reapply this setting after a restart or reconnect.",
-                              button: "Keep off…", action: remember)
-                }
-                if volume.indexing != .searchDisabled {
-                    Divider()
-                    ActionRow(title: "Disable searches", detail: "Also block Spotlight searches on this disk.", button: "Disable…") {
-                        request(.stopSearching, nil)
-                    }
+                if volume.indexing == .serverOff {
+                    ActionRow(title: "Spotlight service is off",
+                              detail: "macOS reports no indexing policy while the metadata service is unloaded. Load it in System service, then refresh.",
+                              button: "Open service") { openService() }
+                } else {
+                    policyRows
                 }
                 Divider()
                 ActionRow(title: "Remove index", detail: removeHint, button: "Remove…", destructive: true) {
@@ -70,9 +49,7 @@ struct VolumeView: View {
                 }.disabled(!indexingOff || volume.store == .absent)
                 indexSizeRow
                 Divider()
-                ActionRow(title: "Rebuild index", detail: volume.indexing == .enabled
-                          ? "Erase and recreate the index. This can increase CPU use."
-                          : "Turn indexing on to rebuild the index.", button: "Rebuild…") {
+                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…") {
                     request(.rebuildIndex, nil)
                 }.disabled(volume.indexing != .enabled)
             }
@@ -94,6 +71,39 @@ struct VolumeView: View {
             }
         }
         .task(id: target) { await measureSize(authorized: false) }
+    }
+
+    @ViewBuilder
+    private var policyRows: some View {
+        if volume.indexing != .enabled || rule != nil {
+            ActionRow(title: "Turn on indexing", detail: rule == nil
+                      ? "Allow Spotlight to index and search this disk."
+                      : "Remove the saved rule and allow Spotlight to index this disk.", button: "Turn on…") {
+                request(.startIndexing, nil)
+            }
+        }
+        if !indexingOff {
+            if volume.indexing != .enabled || rule != nil { Divider() }
+            ActionRow(title: "Turn off indexing", detail: "Stop updating this disk’s file index.", button: "Turn off…") {
+                request(.stopIndexing, nil)
+            }
+        }
+        if let rule {
+            Divider()
+            ActionRow(title: "Remembered drive", detail: rule.ruleStatus, button: "Manage rule") {
+                manageRules()
+            }
+        } else if indexingOff {
+            Divider()
+            ActionRow(title: "Keep indexing off", detail: "Reapply this setting after a restart or reconnect.",
+                      button: "Keep off…", action: remember)
+        }
+        if volume.indexing != .searchDisabled {
+            Divider()
+            ActionRow(title: "Disable searches", detail: "Also block Spotlight searches on this disk.", button: "Disable…") {
+                request(.stopSearching, nil)
+            }
+        }
     }
 
     private var indexSizeRow: some View {
@@ -143,13 +153,22 @@ struct VolumeView: View {
         case .enabled: return "On"
         case .disabled: return "Off"
         case .searchDisabled: return "Off · search off"
+        case .serverOff: return "Service off"
         case .unknown: return "Unknown"
         }
     }
 
     private var removeHint: String {
         if volume.store == .absent { return "No index directory was found on this volume." }
+        if volume.indexing == .serverOff { return "Load the Spotlight service before removing the stored index." }
         if !indexingOff { return "Turn off indexing first to remove the stored index." }
         return "Delete the stored index for this volume. Your files stay on disk."
+    }
+
+    private var rebuildHint: String {
+        if volume.indexing == .serverOff { return "Load the Spotlight service to rebuild the index." }
+        return volume.indexing == .enabled
+            ? "Erase and recreate the index. This can increase CPU use."
+            : "Turn indexing on to rebuild the index."
     }
 }
