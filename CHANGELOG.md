@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Remembered drives** keeps listing the healthy rules when one saved rule is
+  unreadable or has an unexpected format. The problem is shown on that rule,
+  which can still be forgotten. Earlier, one such file hid every rule.
+
 ### Added
 
 - **Remembered drives** saves an indexing-off rule for each selected volume
