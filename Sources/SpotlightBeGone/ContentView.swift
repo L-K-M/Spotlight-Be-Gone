@@ -126,7 +126,7 @@ struct ContentView: View {
                                     ServiceView(service: service, sample: sample,
                                                 unloadBlockedBySIP: model.unloadBlockedBySIP,
                                                 request: { pending = .operation(OperationRequest($0)) },
-                                                refresh: { Task { await model.refresh() } })
+                                                refresh: { Task { await model.refresh(.user) } })
                                 }
                                 .disabled(model.running != nil || model.ruleBusy)
                             } else { loading }
