@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An optional menu bar item (Settings, off by default) with the live Spotlight
+  Indexer CPU. While it is shown the app keeps running after its window is
+  closed and measures every ten seconds in the background.
 - The action log keeps the last 200 changes across relaunches in
   `~/Library/Application Support/Spotlight Be Gone/Action Log.json`.
 - The sidebar reopens on the page that was last used, falling back to CPU

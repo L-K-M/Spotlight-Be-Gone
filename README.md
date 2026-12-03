@@ -27,9 +27,13 @@ swift test                  # run the tests
 
 ## Follow a CPU spike
 
-**CPU activity** measures how much CPU time each Spotlight process used since the previous sample, every three seconds while the window is open. Each reading is the change in a process's accumulated CPU time, as in Activity Monitor's CPU column, not `ps`'s average over the past minute, so a spike appears while it happens and ends when it ends. A process that started during a sample counts all of its time so far. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. The volume chips identify where indexing is allowed; choose one to manage its indexing. Process CPU readings apply across the Mac.
+**CPU activity** measures how much CPU time each Spotlight process used since the previous sample, every three seconds while the window is open, or every ten seconds in the background when the menu bar item is shown. Each reading is the change in a process's accumulated CPU time, as in Activity Monitor's CPU column, not `ps`'s average over the past minute, so a spike appears while it happens and ends when it ends. A process that started during a sample counts all of its time so far. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. The volume chips identify where indexing is allowed; choose one to manage its indexing. Process CPU readings apply across the Mac.
 
 A stamp on the badge names the pest level of the latest sample: **All clear** below 1 % Spotlight Indexer CPU, **Active** from 1 %, and **Infestation** from 25 %. The patch scurries while the level is above All clear; Reduce Motion keeps it still.
+
+## Menu bar
+
+Choose **Settings › Show Spotlight CPU in the menu bar** (⌘,) to add a menu bar item with the current Spotlight Indexer CPU. Its menu shows the indexer and tracked totals, opens the app, and quits it. While the item is shown, Spotlight Be Gone keeps running after its window is closed and measures Spotlight every ten seconds in the background, so the chart picks up where it left off when the window returns. Disk and service changes stay in the app with their confirmations. The item is off by default, and closing the window quits the app as before.
 
 ## Volume controls
 

@@ -95,7 +95,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = AppModel()
-    @StateObject private var cpu = CPUMonitor()
+    @ObservedObject var cpu: CPUMonitor
     @State private var page: Page = Page.restore()
     @State private var pending: PendingChange?
     // A restored volume page falls back to the overview once the first snapshot shows
@@ -216,7 +216,6 @@ struct ContentView: View {
             }
         }
         .onReceive(mountEvents) { _ in Task { await model.refresh() } }
-        .task { await cpu.sampleWhileWindowOpen() }
         .task(id: phase) {
             guard phase == .active || model.snapshot == nil else { return }
             repeat {
