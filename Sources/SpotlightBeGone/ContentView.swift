@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import SpotlightCore
 
@@ -51,10 +52,50 @@ private enum PendingChange: Identifiable {
     }
 }
 
+private struct SidebarRow: View {
+    let title: String
+    let symbol: String
+    let subtitle: String?
+    let active: Bool
+    let shortcut: KeyEquivalent?
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        if let shortcut { button.keyboardShortcut(shortcut, modifiers: .command) } else { button }
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 17).font(.system(size: 15))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 13, weight: active ? .semibold : .medium))
+                        .lineLimit(subtitle == nil ? 1 : 2).truncationMode(.middle).minimumScaleFactor(0.9)
+                    if let subtitle {
+                        Text(subtitle).font(.caption)
+                            .foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76))
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(active ? Color.evergreen : Color.fieldPaper)
+            .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
+            .background(active ? Color.marigold : (hovered ? Color.fieldPaper.opacity(0.12) : .clear),
+                        in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
 struct ContentView: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = AppModel()
-    @StateObject private var cpu = CPUMonitor()
+    @ObservedObject var cpu: CPUMonitor
     @State private var page: Page = Page.restore()
     @State private var pending: PendingChange?
     // Index sizes outlive a volume page. Only VolumeView observes them.
@@ -73,7 +114,7 @@ struct ContentView: View {
                         case .cpu:
                             CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
                         case .log:
-                            LogView(entries: model.entries)
+                            LogView(entries: model.entries, report: diagnosticReport)
                         case .remembered:
                             RememberedDrivesView(rules: model.rules, volumes: model.snapshot?.volumes,
                                                  error: model.ruleError, busy: model.ruleBusy || model.running != nil) {
@@ -81,14 +122,17 @@ struct ContentView: View {
                             }
                         case .service:
                             if let service = model.snapshot?.service {
-                                ServiceView(service: service, unloadBlockedBySIP: model.unloadBlockedBySIP) { pending = .operation(OperationRequest($0)) }
+                                ServiceView(service: service, sample: cpu.history.last,
+                                            unloadBlockedBySIP: model.unloadBlockedBySIP,
+                                            request: { pending = .operation(OperationRequest($0)) },
+                                            refresh: { Task { await model.refresh() } })
                                     .disabled(model.running != nil || model.ruleBusy)
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
                                 VolumeView(volume: volume, rule: rule(for: volume), sizes: sizes,
                                            remember: { pending = .remember(volume) },
-                                           manageRules: { page = .remembered }) { kind, size in
+                                           manageRules: { page = .remembered }, openService: { page = .service }) { kind, size in
                                     pending = .operation(OperationRequest(kind, volume: volume, indexSize: size))
                                 }
                                 .disabled(model.running != nil || model.ruleBusy)
@@ -120,15 +164,28 @@ struct ContentView: View {
                             .buttonStyle(.plain).accessibilityLabel("Dismiss status")
                     }
                     .font(.callout).padding(12).background(.regularMaterial)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 Divider()
                 footer
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.notice?.id)
             .background(Color.fieldGround)
         }
         .tint(.leaf)
-        .onChange(of: page) { _, selected in selected.persist() }
+        // A settled result has done its job once read; a failure or an unconfirmed
+        // change stays until it is dismissed.
+        .task(id: model.notice?.id) {
+            guard let entry = model.notice, Self.settledOutcomes.contains(entry.outcome) else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled, model.notice?.id == entry.id { model.notice = nil }
+        }
+        .onChange(of: page) { _, selected in
+            selected.persist()
+            // The log shows the same entry at the top, so the banner is spent once visited.
+            if selected == .log { model.notice = nil }
+        }
         .onChange(of: model.snapshot?.volumes) { _, volumes in
             guard let volumes else { return }
             if case .volume(let path) = restoredPage, !volumes.contains(where: { $0.path == path }) { page = .cpu }
@@ -160,7 +217,7 @@ struct ContentView: View {
                 }
             }
         }
-        .task { await cpu.sampleWhileWindowOpen() }
+        .onReceive(mountEvents) { _ in Task { await model.refresh() } }
         .task(id: phase) {
             guard phase == .active || model.snapshot == nil else { return }
             repeat {
@@ -180,6 +237,28 @@ struct ContentView: View {
         }
     }
 
+    private static let settledOutcomes: Set<OperationOutcome> = [.verified, .requested, .cancelled]
+
+    // A disk that arrives or leaves should show up at once, not on the next 15-second
+    // poll. Mounts arrive in bursts and a new volume needs a moment before mdutil
+    // can answer for it, so the events are held back briefly.
+    private var mountEvents: AnyPublisher<Notification, Never> {
+        let center = NSWorkspace.shared.notificationCenter
+        let events = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+                      NSWorkspace.didRenameVolumeNotification].map { center.publisher(for: $0) }
+        return Publishers.MergeMany(events).debounce(for: .seconds(1), scheduler: RunLoop.main).eraseToAnyPublisher()
+    }
+
+    private var diagnosticReport: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        return DiagnosticReport.text(
+            snapshot: model.snapshot, rules: model.rules, sample: cpu.history.last,
+            versions: .init(app: build.map { "\(version) (\($0))" } ?? version,
+                            system: "\(system.majorVersion).\(system.minorVersion).\(system.patchVersion)"))
+    }
+
     private func rule(for volume: Volume) -> RememberedDrive? {
         guard let uuid = volume.uuid.flatMap(UUID.init(uuidString:)) else { return nil }
         return model.rules.first { $0.id == uuid }
@@ -189,7 +268,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 9) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                    Image(nsImage: Self.appIcon).resizable().frame(width: 52, height: 52)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: -3) {
                         Text("Spotlight").font(.system(size: 14, weight: .bold, design: .serif))
@@ -233,7 +312,7 @@ struct ContentView: View {
                 Text(appVersion.map { "\(system) · v\($0)" } ?? system)
             }.font(.caption).foregroundStyle(.white.opacity(0.7)).padding(.horizontal, 22).padding(.vertical, 16)
         }
-        .frame(width: 214).frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(width: 224).frame(maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(.white)
         .background(LinearGradient(colors: [.evergreen, Color(red: 0.06, green: 0.18, blue: 0.16)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea())
@@ -249,37 +328,22 @@ struct ContentView: View {
         case .enabled: return "Indexing on"
         case .disabled: return "Indexing off"
         case .searchDisabled: return "Indexing & search off"
+        case .serverOff: return "Spotlight off"
         case .unknown: return "Status unknown"
         }
     }
 
-    @ViewBuilder
     private func navRow(_ destination: Page, title: String, symbol: String, subtitle: String? = nil,
                         shortcut: KeyEquivalent? = nil) -> some View {
-        let active = page == destination
-        let button = Button {
+        SidebarRow(title: title, symbol: symbol, subtitle: subtitle, active: page == destination, shortcut: shortcut) {
             page = destination
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).frame(width: 17).font(.system(size: 15))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: active ? .semibold : .medium)).lineLimit(2)
-                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(active ? Color.evergreen.opacity(0.85) : Color.fieldPaper.opacity(0.76)) }
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(active ? Color.evergreen : Color.fieldPaper)
-            .padding(.horizontal, 10).padding(.vertical, subtitle == nil ? 8 : 9)
-            .background(active ? Color.marigold : .clear, in: RoundedRectangle(cornerRadius: 7))
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
-        // Volume rows come and go, so only the fixed pages get ⌘ shortcuts.
-        if let shortcut {
-            button.keyboardShortcut(shortcut, modifiers: .command)
-        } else {
-            button
         }
     }
+
+    // The bundled icon stays put when LaunchServices has not registered the app yet,
+    // as after a direct launch of the executable, where the system hands back a folder.
+    private static let appIcon: NSImage = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+        .flatMap(NSImage.init(contentsOf:)) ?? NSApp.applicationIconImage
 
     private var loading: some View {
         HStack { ProgressView().controlSize(.small); Text("Reading Spotlight status…") }

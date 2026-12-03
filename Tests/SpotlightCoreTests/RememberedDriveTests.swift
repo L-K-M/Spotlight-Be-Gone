@@ -54,6 +54,16 @@ final class RememberedDriveTests: XCTestCase {
         XCTAssertEqual(removal.dropFirst(2).first, installation.dropFirst(2).first)
     }
 
+    func testKeepOffIsOfferedOnlyWhereTheRuleCanBeInstalled() {
+        for (path, expected) in [("/", true), ("/Volumes/Archive", true), ("/Volumes/Archive/Nested", false),
+                                 ("/private/tmp", false), ("/System/Volumes/Data", false)] {
+            let volume = drive(path, id.uuidString, name: "Archive")
+            XCTAssertEqual(IndexingRules.canRemember(volume), expected, path)
+            XCTAssertEqual((try? IndexingRules.installArguments(for: volume)) != nil, expected, path)
+        }
+        XCTAssertFalse(IndexingRules.canRemember(drive("/Volumes/Archive", nil)))
+    }
+
     func testUnknownAndMalformedIdentifiersCannotInstallARule() {
         let path = "/Volumes/Archive"
         for invalid in [nil, "", "invalid", id.uuidString + "; echo example"] as [String?] {
