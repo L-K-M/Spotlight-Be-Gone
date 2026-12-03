@@ -61,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not come from the packaged app, is reported as a failure with its reason.
   It used to be reported as a cancelled action.
 
+### Changed
+
+- In dark mode the CPU page header is printed on dark field paper instead of
+  a bright cream card. Status dots use the theme's leaf and ochre instead of
+  system blue and teal.
+
 ### Added
 
 - An optional menu bar item (Settings, off by default) with the live Spotlight
