@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refresh happened to be running. The action waits for that refresh to finish,
   so the refresh cannot publish a stale snapshot over the action's result.
 
+- A password helper that refuses to show its prompt, because the request did
+  not come from the packaged app, is reported as a failure with its reason.
+  It used to be reported as a cancelled action.
+
 ### Added
 
 - The action log keeps the last 200 changes across relaunches in
