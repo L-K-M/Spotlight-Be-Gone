@@ -31,8 +31,21 @@ final class CPUTests: XCTestCase {
         XCTAssertEqual(noMatches.total, 0)
         XCTAssertTrue(noMatches.families.isEmpty)
         XCTAssertThrowsError(try CPUSample.parse(.init(status: 5, output: "0.0 \(support)/mds")))
-        for input in ["", "unparseable", "nan \(support)/mds", "-2.0 \(support)/mds"] {
+        for input in ["", "unparseable \(support)/mds", "nan \(support)/mds", "-2.0 \(support)/mds",
+                      "0.0 \(support)/mdworker_shared\n\(support)/mds"] {
             XCTAssertThrowsError(try CPUSample.parse(.init(status: 0, output: input)))
         }
+    }
+
+    func testRowsWithoutACommandDoNotBlankTheSample() throws {
+        let sample = try CPUSample.parse(.init(status: 0, output: """
+            0.0
+            unparseable
+            4.5 \(support)/mds
+            1.5 /usr/bin/true
+            """))
+        XCTAssertEqual(sample.families.map(\.name), ["mds"])
+        XCTAssertEqual(sample.total, 4.5, accuracy: 0.001)
+        XCTAssertTrue(try CPUSample.parse(.init(status: 0, output: "0.0\nunparseable")).families.isEmpty)
     }
 }

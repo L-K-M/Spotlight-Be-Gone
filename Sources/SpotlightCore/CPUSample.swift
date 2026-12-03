@@ -51,7 +51,12 @@ public struct CPUSample: Identifiable, Sendable {
         for row in rows {
             let fields = row.trimmingCharacters(in: .whitespaces).split(maxSplits: 1, whereSeparator: \.isWhitespace)
             guard fields.count == 2, let value = Double(fields[0]), value.isFinite, value >= 0 else {
-                throw CPUReadError.unreadable
+                // A malformed row matters only when its command is tracked. Zombies and
+                // processes between execs print no command and must not blank the sample.
+                if knownExecutables[fields.last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""] != nil {
+                    throw CPUReadError.unreadable
+                }
+                continue
             }
             let path = fields[1].trimmingCharacters(in: .whitespaces)
             guard let name = knownExecutables[path] else { continue }
