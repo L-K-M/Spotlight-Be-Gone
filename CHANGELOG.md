@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
 ### Changed
 
 - The result banner steps aside after eight seconds once a change was verified,
@@ -97,8 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2] - 2026-12-01
 
-Released as the tag `v1.2`. The version in `Info.plist` was later bumped to
-1.2.0 without a tag; the next `scripts/release.sh X.Y.Z` lines the two up.
+Released as the tag `v1.2`.
 
 ### Added
 
