@@ -15,12 +15,18 @@ struct VolumeView: View {
         let store: StoreState
     }
 
+    private struct Measurement: Equatable {
+        let id = UUID()
+        let target: SizeTarget
+        let authorized: Bool
+    }
+
     @State private var size: IndexSizeReading?
-    @State private var measuredTarget: SizeTarget?
-    @State private var measurementID = UUID()
+    @State private var measurement: Measurement?
 
     private var target: SizeTarget { SizeTarget(path: volume.path, uuid: volume.uuid, store: volume.store) }
-    private var currentSize: IndexSizeReading? { measuredTarget == target ? size : nil }
+    private var currentSize: IndexSizeReading? { measurement?.target == target ? size : nil }
+    private var measuring: Bool { measurement?.target == target && size == nil }
 
     private var indexingOff: Bool { [.disabled, .searchDisabled].contains(volume.indexing) }
     private var actualPath: String { spotlightMount(for: volume.path) }
@@ -47,7 +53,6 @@ struct VolumeView: View {
                 ActionRow(title: "Remove index", detail: removeHint, button: "Remove…", destructive: true) {
                     request(.eraseIndex, currentSize)
                 }.disabled(!indexingOff || volume.store == .absent)
-                indexSizeRow
                 Divider()
                 ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…") {
                     request(.rebuildIndex, nil)
@@ -58,6 +63,10 @@ struct VolumeView: View {
                 Label("macOS did not supply a volume identifier. Changes require a verified target.", systemImage: "info.circle")
                     .font(.callout).foregroundStyle(.secondary)
             }
+            ActionGroup(title: "Index storage") {
+                indexSizeRow
+            }
+            .disabled(volume.uuid == nil)
             DisclosureGroup("Volume details") {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(volume.indexingDetail)
@@ -70,7 +79,16 @@ struct VolumeView: View {
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
         }
-        .task(id: target) { await measureSize(authorized: false) }
+        .onChange(of: target) {
+            measurement = nil
+            size = nil
+        }
+        .task(id: measurement) {
+            guard let request = measurement, request.target == target else { return }
+            let result = await IndexSizeProbe.measure(volume, authorized: request.authorized)
+            guard !Task.isCancelled, measurement == request else { return }
+            size = result
+        }
     }
 
     @ViewBuilder
@@ -107,45 +125,39 @@ struct VolumeView: View {
     }
 
     private var indexSizeRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "internaldrive").foregroundStyle(.secondary).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Text("Index size on disk").foregroundStyle(.secondary)
-                    Text(currentSize?.displayText ?? "Measuring…").fontWeight(.semibold).monospacedDigit()
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                if measuring { ProgressView().controlSize(.small) }
+                Text("Index size on disk").foregroundStyle(.secondary)
+                Text(currentSize?.displayText ?? (measuring ? "Measuring…" : "Unmeasured"))
+                    .fontWeight(.semibold).monospacedDigit()
+            }
+            if let currentSize {
+                Text(currentSize.detail)
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                if currentSize == .needsAccess {
+                    Button("Measure as administrator…") { requestMeasurement(authorized: true) }
+                } else if currentSize == .privacyRestricted,
+                          let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+                    Link("Open Full Disk Access…", destination: settings)
                 }
-                if let currentSize {
-                    Text(currentSize.detail).font(.caption).foregroundStyle(.secondary)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Button(currentSize == nil ? "Measure index size" : "Refresh index size") {
+                    requestMeasurement(authorized: false)
                 }
+                .disabled(measuring)
             }
-            Spacer(minLength: 0)
-            if currentSize == .needsAccess {
-                Button("Measure as administrator…") { Task { await measureSize(authorized: true) } }
-            } else if currentSize == .privacyRestricted,
-                      let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                Link("Open Full Disk Access…", destination: settings)
-            }
-            Button { Task { await measureSize(authorized: false) } } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .help("Refresh index size").accessibilityLabel("Refresh index size")
-            .disabled(currentSize == nil)
         }
         .font(.callout)
-        .padding(.horizontal, 16).padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
     }
 
-    @MainActor
-    private func measureSize(authorized: Bool) async {
-        let id = UUID()
-        let selected = target
-        measurementID = id
+    private func requestMeasurement(authorized: Bool) {
         size = nil
-        let result = await IndexSizeProbe.measure(volume, authorized: authorized)
-        guard !Task.isCancelled, measurementID == id else { return }
-        measuredTarget = selected
-        size = result
+        measurement = Measurement(target: target, authorized: authorized)
     }
 
     private var indexingValue: String {
