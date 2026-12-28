@@ -31,7 +31,7 @@ jobs:
           # contents:write token sitting in .git/config for the whole build.
           persist-credentials: false
 
-      # Keep in step with ci.yml, which proves this toolchain on every PR.
+      # Keep in step with ci.yml, which uses the same toolchain.
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
