@@ -1,6 +1,6 @@
 import Foundation
 
-public enum IndexSizeReading: Equatable, Sendable {
+public enum IndexSizeReading: Codable, Equatable, Sendable {
     case measured(bytes: Int64, at: Date)
     case empty
     case absent
@@ -35,6 +35,40 @@ public enum IndexSizeReading: Equatable, Sendable {
         case .needsAccess: return "macOS denied access to part of the index."
         case .privacyRestricted: return "macOS privacy settings restrict this index. Review Spotlight Be Gone in Full Disk Access, then refresh the size."
         case .unavailable(let reason): return reason
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey { case state, bytes, date, reason }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(String.self, forKey: .state) {
+        case "measured":
+            self = .measured(bytes: try container.decode(Int64.self, forKey: .bytes), at: try container.decode(Date.self, forKey: .date))
+        case "empty": self = .empty
+        case "absent": self = .absent
+        case "needsAccess": self = .needsAccess
+        case "privacyRestricted": self = .privacyRestricted
+        case "unavailable": self = .unavailable(try container.decode(String.self, forKey: .reason))
+        case let state:
+            throw DecodingError.dataCorruptedError(forKey: .state, in: container, debugDescription: "Unknown index size state \(state).")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .measured(let bytes, let date):
+            try container.encode("measured", forKey: .state)
+            try container.encode(bytes, forKey: .bytes)
+            try container.encode(date, forKey: .date)
+        case .empty: try container.encode("empty", forKey: .state)
+        case .absent: try container.encode("absent", forKey: .state)
+        case .needsAccess: try container.encode("needsAccess", forKey: .state)
+        case .privacyRestricted: try container.encode("privacyRestricted", forKey: .state)
+        case .unavailable(let reason):
+            try container.encode("unavailable", forKey: .state)
+            try container.encode(reason, forKey: .reason)
         }
     }
 }

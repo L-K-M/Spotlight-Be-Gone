@@ -30,6 +30,11 @@ struct ConfirmView: View {
     let apply: (Bool) -> Void
     @State private var remember = true
 
+    // The saved rule is offered only where the monitor could find the disk again.
+    private var offersRule: Bool {
+        request.kind == .stopIndexing && !managed && request.volume.map(IndexingRules.canRemember) == true
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(Color.leaf)
@@ -38,7 +43,7 @@ struct ConfirmView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(request.targetName).font(.headline)
                 if request.kind == .eraseIndex {
-                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Measurement pending"))
+                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Not measured"))
                         .font(.callout.weight(.medium))
                     if case .measured = request.indexSize {
                         Text(request.indexSize?.detail ?? "").font(.caption).foregroundStyle(.secondary)
@@ -48,7 +53,7 @@ struct ConfirmView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-            if request.kind == .stopIndexing && !managed && request.volume != nil {
+            if offersRule {
                 VStack(alignment: .leading, spacing: 5) {
                     Toggle("Keep indexing off after restart or reconnect", isOn: $remember)
                         .toggleStyle(.checkbox)
@@ -72,7 +77,7 @@ struct ConfirmView: View {
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Button(request.kind.rawValue) {
-                    apply(request.kind == .stopIndexing && request.volume != nil && !managed && remember)
+                    apply(offersRule && remember)
                 }
                     .buttonStyle(.borderedProminent).tint(request.kind.destructive ? .red : .leaf)
                     .disabled(busy)
@@ -83,10 +88,45 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
+    /// Built when the user copies it, so it holds the latest status and sample.
+    let report: () -> String
+    @State private var copied = false
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = true
+    }
+
+    // Entries survive relaunches, so an older one needs its day as well as its time.
+    private static func timestamp(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date)
+            ? date.formatted(date: .omitted, time: .standard)
+            : date.formatted(date: .abbreviated, time: .shortened)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            PageHeader(symbol: "clock.arrow.circlepath", title: "Action log", subtitle: "Commands and results from this session.")
+            PageHeader(symbol: "clock.arrow.circlepath", title: "Action log",
+                       subtitle: "The last \(ActivityLogStore.limit) changes on this Mac, newest first.")
+            HStack(spacing: 10) {
+                Button { copy(report()) } label: {
+                    Label("Copy diagnostic report", systemImage: "doc.on.doc")
+                }
+                .help("Copy the current status as text for a bug report. Volume identifiers are not included.")
+                if !entries.isEmpty {
+                    Button { copy(ActivityEntry.text(for: entries)) } label: {
+                        Label("Copy log", systemImage: "list.bullet.clipboard")
+                    }
+                    .help("Copy every entry below with its command and result as text.")
+                }
+                if copied { Text("Copied").foregroundStyle(.secondary) }
+            }
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { copied = false }
+            }
             if entries.isEmpty {
                 ContentUnavailableView("No actions yet", systemImage: "list.bullet.rectangle",
                                        description: Text("Volume and service changes will appear here."))
@@ -95,10 +135,14 @@ struct LogView: View {
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
-                        Label(entry.outcome.rawValue, systemImage: entry.outcome.symbol)
-                            .font(.callout.weight(.semibold)).foregroundStyle(entry.outcome.color)
+                        Label {
+                            Text(entry.outcome.rawValue)
+                        } icon: {
+                            Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
+                        }
+                        .font(.callout.weight(.semibold))
                         Spacer()
-                        Text(entry.date, style: .time).font(.caption).foregroundStyle(.secondary)
+                        Text(Self.timestamp(entry.date)).font(.caption).foregroundStyle(.secondary)
                     }
                     Text("\(entry.request.kind.rawValue) · \(entry.request.targetName)").font(.headline)
                     Text(entry.explanation).font(.callout).textSelection(.enabled)
