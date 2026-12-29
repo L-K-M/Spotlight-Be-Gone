@@ -3,12 +3,22 @@ import SpotlightCore
 
 struct ActivityEntry: Identifiable, Codable {
     let id = UUID()
-    let date = Date()
+    let date: Date
     let request: OperationRequest
     let outcome: OperationOutcome
     let result: CommandResult
 
+    // `id` only tells rows apart on screen and is not saved. `date` must not have
+    // an initial value: the synthesized decoder cannot overwrite a `let` that has
+    // one, so a restored entry would show the launch time instead.
     private enum CodingKeys: String, CodingKey { case date, request, outcome, result }
+
+    init(date: Date = Date(), request: OperationRequest, outcome: OperationOutcome, result: CommandResult) {
+        self.date = date
+        self.request = request
+        self.outcome = outcome
+        self.result = result
+    }
 
     var unloadDeniedBySIP: Bool {
         guard request.kind == .unloadService, outcome == .failed else { return false }

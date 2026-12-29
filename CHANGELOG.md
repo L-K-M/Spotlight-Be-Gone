@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
+
 ## [1.3.0] - 2026-12-04
 
 ### Changed
