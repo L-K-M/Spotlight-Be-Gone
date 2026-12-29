@@ -5,6 +5,7 @@ import SwiftUI
 
 extension RememberedDrive {
     var ruleStatus: String {
+        if let issue { return issue }
         if requiresApproval { return "Approval required. Allow the background item in Login Items to activate this rule." }
         if let status = lastExitStatus, status != 0 {
             let reason: String
@@ -60,12 +61,17 @@ struct RememberedDrivesView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(verbatim: rule.name).font(.headline)
                                 Text(connection(for: matches)).font(.callout).foregroundStyle(.secondary)
-                                Label(rule.ruleStatus, systemImage: needsAttention(rule) ? "exclamationmark.triangle" : "checkmark.circle")
-                                    .font(.caption).foregroundStyle(needsAttention(rule) ? Color.orange : Color.secondary)
+                                Label {
+                                    Text(rule.ruleStatus).foregroundStyle(.secondary)
+                                } icon: {
+                                    Image(systemName: statusSymbol(for: rule))
+                                        .foregroundStyle(needsAttention(rule) ? Color.orange : Color.secondary)
+                                }
+                                .font(.caption)
                                 if rule.requiresApproval {
                                     Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                                         .buttonStyle(.link).font(.caption)
-                                } else if [69, 74, 77].contains(rule.lastExitStatus ?? 0),
+                                } else if rule.issue == nil, [69, 74, 77].contains(rule.lastExitStatus ?? 0),
                                           let matches, matches.count == 1, let disk = matches.first,
                                           (disk.path as NSString).deletingLastPathComponent == "/Volumes" {
                                     if rule.usesDriveMonitor {
@@ -98,8 +104,13 @@ struct RememberedDrivesView: View {
         return matches.first.map { "Connected · \($0.path)" } ?? "Disconnected"
     }
 
+    private func statusSymbol(for rule: RememberedDrive) -> String {
+        if needsAttention(rule) { return "exclamationmark.triangle" }
+        return rule.lastExitStatus == nil ? "clock" : "checkmark.circle"
+    }
+
     private func needsAttention(_ rule: RememberedDrive) -> Bool {
-        rule.requiresApproval || !rule.loaded || (rule.lastExitStatus ?? 0) != 0
+        rule.issue != nil || rule.requiresApproval || !rule.loaded || (rule.lastExitStatus ?? 0) != 0
     }
 }
 

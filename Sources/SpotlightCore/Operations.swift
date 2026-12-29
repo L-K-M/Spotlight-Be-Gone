@@ -5,7 +5,7 @@ public func spotlightMount(for path: String) -> String {
         ? "/System/Volumes/Data" : path
 }
 
-public enum OperationKind: String, Sendable {
+public enum OperationKind: String, CaseIterable, Codable, Sendable {
     case stopIndexing = "Turn off indexing"
     case startIndexing = "Turn on indexing"
     case stopSearching = "Disable Spotlight searches"
@@ -30,10 +30,12 @@ public enum OperationKind: String, Sendable {
         }
     }
 
+    /// Reserved for actions that erase data or change Spotlight for the whole Mac.
+    /// Turning indexing or searches off on one volume is reversible.
     public var destructive: Bool {
         switch self {
-        case .startIndexing, .enableService, .loadService: return false
-        default: return true
+        case .eraseIndex, .rebuildIndex, .unloadService, .disableService: return true
+        case .stopIndexing, .startIndexing, .stopSearching, .loadService, .enableService: return false
         }
     }
 
@@ -60,7 +62,7 @@ public enum OperationKind: String, Sendable {
     }
 }
 
-public struct OperationRequest: Identifiable, Sendable {
+public struct OperationRequest: Identifiable, Codable, Sendable {
     public let id = UUID()
     public let kind: OperationKind
     public let volume: Volume?
@@ -73,11 +75,39 @@ public struct OperationRequest: Identifiable, Sendable {
         self.volume = volume
     }
 
+    // The identity is per request and never travels with a saved log entry.
+    private enum CodingKeys: String, CodingKey { case kind, volume, indexSize }
+
     public var targetName: String { volume?.name ?? "This Mac" }
     public var targetPath: String { volume.map { spotlightMount(for: $0.path) } ?? "system/com.apple.metadata.mds" }
 
     private static func shellQuoted(_ argument: String) -> String {
         "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    /// The sentence macOS shows in its administrator dialog. It names the action and
+    /// the target, so the user knows what the password authorizes.
+    public var authorizationPrompt: String {
+        let disk = "“" + Self.displayName(targetName) + "”"
+        switch kind {
+        case .stopIndexing: return "Spotlight Be Gone wants to turn off Spotlight indexing on \(disk)."
+        case .startIndexing: return "Spotlight Be Gone wants to turn on Spotlight indexing on \(disk)."
+        case .stopSearching: return "Spotlight Be Gone wants to disable Spotlight searches on \(disk)."
+        case .eraseIndex: return "Spotlight Be Gone wants to remove the Spotlight index on \(disk)."
+        case .rebuildIndex: return "Spotlight Be Gone wants to rebuild the Spotlight index on \(disk)."
+        case .unloadService: return "Spotlight Be Gone wants to unload the Spotlight metadata service for this Mac."
+        case .loadService: return "Spotlight Be Gone wants to load the Spotlight metadata service."
+        case .disableService: return "Spotlight Be Gone wants to stop the Spotlight metadata service from loading, including after a restart."
+        case .enableService: return "Spotlight Be Gone wants to allow the Spotlight metadata service to load."
+        }
+    }
+
+    // Volume names may contain line breaks or control characters. Keep the name on
+    // one line in the dialog and bound its length.
+    static func displayName(_ name: String) -> String {
+        let separators = CharacterSet.controlCharacters.union(.newlines)
+        let words = name.components(separatedBy: separators).filter { !$0.isEmpty }.joined(separator: " ")
+        return words.count > 60 ? String(words.prefix(59)) + "…" : words
     }
 
     public var preview: String {
@@ -145,7 +175,7 @@ public struct OperationRequest: Identifiable, Sendable {
                 return await CommandRunner.authorizeDisk(volume, arguments: args, action: kind.rawValue,
                                                          tryAsOwner: kind == .stopIndexing || kind == .startIndexing)
             }
-            return await CommandRunner.authorize(args)
+            return await CommandRunner.authorize(args, prompt: authorizationPrompt)
         } catch {
             return CommandResult(status: -1, output: error.localizedDescription)
         }
@@ -186,12 +216,41 @@ public struct OperationRequest: Identifiable, Sendable {
     }
 }
 
+/// What happens to a checked "Keep indexing off" box once the indexing change finished.
+public enum RememberFollowUp: Equatable, Sendable {
+    /// Not requested, or the user cancelled authorization: nothing to save or report.
+    case none
+    /// The change verified, so save the rule.
+    case install
+    /// Requested, but the change did not verify. The rule is not saved; tell the user why.
+    case skipped(String)
+}
+
+extension OperationRequest {
+    // Saving the rule needs a verified "off" state: the monitor would otherwise
+    // enforce a setting the user cannot see took effect. A skip must be reported.
+    public func rememberFollowUp(requested: Bool, outcome: OperationOutcome) -> RememberFollowUp {
+        guard requested, kind == .stopIndexing, volume != nil else { return .none }
+        switch outcome {
+        case .verified:
+            return .install
+        case .cancelled:
+            return .none
+        // The banner shows two lines, so keep the remedy within them at the minimum window width.
+        case .failed:
+            return .skipped("Not remembered: indexing could not be turned off. Turn it off again to remember this drive.")
+        case .unconfirmed, .requested:
+            return .skipped("Not remembered: Spotlight did not confirm indexing is off. Choose Keep off… once the disk shows Off.")
+        }
+    }
+}
+
 private struct RequestError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }
 
-public enum OperationOutcome: String, Sendable {
+public enum OperationOutcome: String, Codable, Sendable {
     case verified = "Verified"
     case requested = "Rebuild requested"
     case unconfirmed = "Change unconfirmed"
