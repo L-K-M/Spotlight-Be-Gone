@@ -33,7 +33,7 @@ struct VolumeView: View {
                 MetricCard(title: "File indexing", value: indexingValue, symbol: "magnifyingglass",
                            tint: volume.indexing == .enabled ? .leaf : .secondary)
                 MetricCard(title: "Index directory", value: volume.store.rawValue, symbol: "folder",
-                           tint: volume.store == .present ? .blue : .secondary)
+                           tint: volume.store == .present ? .ochre : .secondary)
             }
             ActionGroup(title: "Volume controls") {
                 if volume.indexing == .serverOff {
