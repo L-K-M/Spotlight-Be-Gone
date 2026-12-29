@@ -49,7 +49,7 @@ struct VolumeView: View {
                 }.disabled(!indexingOff || volume.store == .absent)
                 indexSizeRow
                 Divider()
-                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…") {
+                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…", destructive: true) {
                     request(.rebuildIndex, nil)
                 }.disabled(volume.indexing != .enabled)
             }
@@ -93,7 +93,7 @@ struct VolumeView: View {
             ActionRow(title: "Remembered drive", detail: rule.ruleStatus, button: "Manage rule") {
                 manageRules()
             }
-        } else if indexingOff {
+        } else if indexingOff && IndexingRules.canRemember(volume) {
             Divider()
             ActionRow(title: "Keep indexing off", detail: "Reapply this setting after a restart or reconnect.",
                       button: "Keep off…", action: remember)

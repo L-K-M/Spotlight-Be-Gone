@@ -102,7 +102,9 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = AppModel()
-    @ObservedObject var cpu: CPUMonitor
+    // Not observed here: a sample every 3 seconds would re-render the whole window.
+    // CPUView and the service page's sample reader observe the monitor themselves.
+    let cpu: CPUMonitor
     @State private var page: Page = Page.restore()
     @State private var pending: PendingChange?
     // A restored volume page falls back to the overview once the first snapshot shows
@@ -119,7 +121,7 @@ struct ContentView: View {
                         case .cpu:
                             CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
                         case .log:
-                            LogView(entries: model.entries, report: diagnosticReport)
+                            LogView(entries: model.entries, report: { diagnosticReport })
                         case .remembered:
                             RememberedDrivesView(rules: model.rules, volumes: model.snapshot?.volumes,
                                                  error: model.ruleError, busy: model.ruleBusy || model.running != nil) {
@@ -127,11 +129,13 @@ struct ContentView: View {
                             }
                         case .service:
                             if let service = model.snapshot?.service {
-                                ServiceView(service: service, sample: cpu.history.last,
-                                            unloadBlockedBySIP: model.unloadBlockedBySIP,
-                                            request: { pending = .operation(OperationRequest($0)) },
-                                            refresh: { Task { await model.refresh() } })
-                                    .disabled(model.running != nil || model.ruleBusy)
+                                LatestSample(monitor: cpu) { sample in
+                                    ServiceView(service: service, sample: sample,
+                                                unloadBlockedBySIP: model.unloadBlockedBySIP,
+                                                request: { pending = .operation(OperationRequest($0)) },
+                                                refresh: { Task { await model.refresh(.user) } })
+                                }
+                                .disabled(model.running != nil || model.ruleBusy)
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
@@ -159,7 +163,8 @@ struct ContentView: View {
                 if let entry = model.notice, page != .log {
                     HStack(spacing: 10) {
                         Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
-                        Text("\(entry.request.kind.rawValue) · \(entry.outcome.rawValue)").lineLimit(2)
+                        let summary = "\(entry.request.kind.rawValue) · \(entry.request.targetName) · \(entry.outcome.rawValue)"
+                        Text(verbatim: summary).lineLimit(2).help(summary)
                         Spacer()
                         Button("View log") {
                             page = .log
@@ -197,7 +202,8 @@ struct ContentView: View {
             restoredPage = .cpu
         }
         .sheet(item: $pending) { change in
-            let busy = model.refreshing || model.running != nil || model.ruleBusy
+            // A background refresh no longer blocks confirming: the change waits for it.
+            let busy = model.running != nil || model.ruleBusy
             switch change {
             case .operation(let request):
                 ConfirmView(request: request, managed: request.volume.flatMap(rule(for:)) != nil, busy: busy) {
@@ -347,7 +353,7 @@ struct ContentView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            if model.refreshing || model.running != nil || model.ruleBusy {
+            if model.showsRefreshProgress || model.snapshot == nil || model.running != nil || model.ruleBusy {
                 ProgressView().controlSize(.mini)
             } else {
                 Image(systemName: "clock").foregroundStyle(.secondary)
@@ -357,10 +363,19 @@ struct ContentView: View {
             else if let snapshot = model.snapshot { Text("Status checked \(snapshot.date.formatted(date: .omitted, time: .standard))") }
             else { Text("Reading system status…") }
             Spacer()
-            Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                .keyboardShortcut("r").disabled(model.refreshing || model.running != nil || model.ruleBusy)
+            Button { Task { await model.refresh(.user) } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                .keyboardShortcut("r").disabled(model.showsRefreshProgress || model.running != nil || model.ruleBusy)
         }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 8)
     }
+}
+
+/// Hands the latest CPU sample to its content, so only that content re-renders when a
+/// sample arrives.
+private struct LatestSample<Content: View>: View {
+    @ObservedObject var monitor: CPUMonitor
+    @ViewBuilder let content: (CPUSample?) -> Content
+
+    var body: some View { content(monitor.history.last) }
 }
 
 /// A shape-coded indexing state that stays legible on the dark sidebar and the
