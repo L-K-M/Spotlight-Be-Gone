@@ -3,8 +3,10 @@ import SwiftUI
 
 struct ServiceView: View {
     let service: ServiceInfo
+    let sample: CPUSample?
     let unloadBlockedBySIP: Bool
     let request: (OperationKind) -> Void
+    let refresh: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -71,14 +73,11 @@ struct ServiceView: View {
     }
 
     private var workerActivity: String {
-        guard let count = service.workerCount else {
-            return "Worker activity unavailable"
-        }
+        guard let sample else { return "Worker activity is being measured" }
+        let count = sample.indexerCount
+        guard count > 0 else { return "No metadata workers are running" }
         let workers = count == 1 ? "1 metadata worker" : "\(count) metadata workers"
-        guard let cpu = service.workerCPU else {
-            return "\(workers) across all volumes"
-        }
-        let percent = cpu.formatted(.number.precision(.fractionLength(1)))
+        let percent = sample.indexerCPU.formatted(.number.precision(.fractionLength(1)))
         return "\(workers) across all volumes · \(percent)% CPU"
     }
 
@@ -108,11 +107,9 @@ struct ServiceView: View {
         default:
             ActionRow(
                 title: "Service registration",
-                detail: "Refresh to check whether the service is loaded.",
-                button: "Unload…",
-                destructive: true
-            ) { request(.unloadService) }
-            .disabled(true)
+                detail: "The service state could not be read. Refresh to check again.",
+                button: "Refresh"
+            ) { refresh() }
         }
     }
 
@@ -135,11 +132,9 @@ struct ServiceView: View {
         default:
             ActionRow(
                 title: "Launch policy",
-                detail: "Refresh to check the current launch policy.",
-                button: "Disable…",
-                destructive: true
-            ) { request(.disableService) }
-            .disabled(true)
+                detail: "The launch policy could not be read. Refresh to check again.",
+                button: "Refresh"
+            ) { refresh() }
         }
     }
 }
