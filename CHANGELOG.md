@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The result banner names the disk or service it is about. In the action log and
+  under **Remembered drives** only the status symbol is coloured, so the text
+  stays readable, and a rule that has not run yet shows a clock.
 - A newly saved drive rule names Spotlight Be Gone as its app, so that Login
   Items in System Settings can list the rule under the app.
 - The confirmation button no longer dims for a moment every 15 seconds while
@@ -35,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   background status check every 15 seconds. Progress shows for a refresh you
   start, and a refresh requested while a background check runs reads the
   system again once it finishes.
+- Disabled action buttons, such as **Remove…** while indexing is on, now look
+  disabled instead of keeping their full-strength label. The red confirmation
+  button is reserved for removing or rebuilding an index and for unloading or
+  disabling the Spotlight service; turning indexing or searches off on a disk
+  is reversible and no longer uses it.
 
 ## [1.3.0] - 2026-12-04
 

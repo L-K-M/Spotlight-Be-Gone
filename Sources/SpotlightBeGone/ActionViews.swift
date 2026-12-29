@@ -127,8 +127,12 @@ struct LogView: View {
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
-                        Label(entry.outcome.rawValue, systemImage: entry.outcome.symbol)
-                            .font(.callout.weight(.semibold)).foregroundStyle(entry.outcome.color)
+                        Label {
+                            Text(entry.outcome.rawValue)
+                        } icon: {
+                            Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
+                        }
+                        .font(.callout.weight(.semibold))
                         Spacer()
                         Text(Self.timestamp(entry.date)).font(.caption).foregroundStyle(.secondary)
                     }

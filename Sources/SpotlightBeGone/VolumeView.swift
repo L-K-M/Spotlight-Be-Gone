@@ -49,7 +49,7 @@ struct VolumeView: View {
                 }.disabled(!indexingOff || volume.store == .absent)
                 indexSizeRow
                 Divider()
-                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…") {
+                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…", destructive: true) {
                     request(.rebuildIndex, nil)
                 }.disabled(volume.indexing != .enabled)
             }
