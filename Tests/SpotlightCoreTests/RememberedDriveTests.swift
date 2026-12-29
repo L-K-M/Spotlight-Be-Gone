@@ -34,6 +34,7 @@ final class RememberedDriveTests: XCTestCase {
         let label = try XCTUnwrap(plist["Label"] as? String)
         XCTAssertEqual(label, IndexingRules.label(for: id))
         XCTAssertTrue(label.hasSuffix(id.uuidString.lowercased()))
+        XCTAssertEqual(plist["AssociatedBundleIdentifiers"] as? [String], ["ch.lkmc.SpotlightBeGone"])
         XCTAssertEqual(plist["StartOnMount"] as? Bool, true)
         XCTAssertEqual(plist["RunAtLoad"] as? Bool, true)
         XCTAssertGreaterThan(try XCTUnwrap(plist["StartInterval"] as? Int), 0)

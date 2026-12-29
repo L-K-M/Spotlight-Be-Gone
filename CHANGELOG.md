@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A newly saved drive rule names Spotlight Be Gone as its app, so that Login
+  Items in System Settings can list the rule under the app.
 - The confirmation button no longer dims for a moment every 15 seconds while
   the background status check runs. A change confirmed during the check
   starts as soon as it finishes.
