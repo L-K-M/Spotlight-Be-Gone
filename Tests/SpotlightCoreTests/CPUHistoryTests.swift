@@ -60,4 +60,24 @@ final class CPUHistoryTests: XCTestCase {
         XCTAssertEqual(history.samples.first?.date, moment(30).date)
         XCTAssertEqual(history.samples.last?.date, moment(90).date)
     }
+
+    func testClosingTheWindowKeepsTheHistory() {
+        var history = CPUHistory(window: 600)
+        history.record(worker(0), at: moment(0), cadence: 3)
+        history.record(worker(0.3), at: moment(3), cadence: 3)
+        // The window closed: the next table is read at the background cadence.
+        history.record(worker(1.5), at: moment(15), cadence: 10)
+        XCTAssertEqual(history.samples.count, 2)
+        XCTAssertEqual(history.samples[1].indexerCPU, 10, accuracy: 0.001)
+    }
+
+    func testThePageTakesOnlyTheLastMinute() {
+        var history = CPUHistory(window: 600)
+        for tick in 0...100 { history.record(worker(0), at: moment(Double(tick) * 3), cadence: 3) }
+        XCTAssertEqual(history.samples.count, 100)
+        let minute = CPUHistory.samples(history.samples, within: 60)
+        XCTAssertEqual(minute.first?.date, moment(240).date)
+        XCTAssertEqual(minute.last?.date, moment(300).date)
+        XCTAssertTrue(CPUHistory.samples([], within: 60).isEmpty)
+    }
 }

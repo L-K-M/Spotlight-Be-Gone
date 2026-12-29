@@ -24,15 +24,23 @@ public struct CPUHistory: Sendable {
         self.window = window
     }
 
-    /// Adds the CPU used since the previous table. After two intervals of the cadence
-    /// that table was read at, as when the window stays hidden or the Mac sleeps, it is
-    /// too old to describe the present, so this reading only starts a new history.
+    /// The samples from the `seconds` before the newest one.
+    public static func samples(_ samples: [CPUSample], within seconds: TimeInterval) -> [CPUSample] {
+        guard let newest = samples.last else { return [] }
+        let oldest = newest.date.addingTimeInterval(-seconds)
+        return samples.filter { $0.date >= oldest }
+    }
+
+    /// Adds the CPU used since the previous table. After two intervals, as when the
+    /// window stays hidden or the Mac sleeps, that table is too old to describe the
+    /// present, so this reading only starts a new history. The slower of the two
+    /// cadences counts: closing the window switches from three seconds to ten.
     public mutating func record(_ processes: [ProcessCPUTime], at moment: Moment, cadence: TimeInterval) {
         defer { baseline = (processes, moment, cadence) }
         guard let baseline else { return }
 
         let interval = baseline.moment.instant.duration(to: moment.instant) / .seconds(1)
-        guard interval > 0, interval <= 2 * baseline.cadence else {
+        guard interval > 0, interval <= 2 * max(baseline.cadence, cadence) else {
             samples.removeAll()
             return
         }

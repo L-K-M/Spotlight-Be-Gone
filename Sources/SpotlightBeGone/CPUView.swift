@@ -51,24 +51,15 @@ struct CPUView: View {
 
     @ViewBuilder
     private var historyChart: some View {
-        if let newest = monitor.history.last {
+        // The monitor keeps more than the last minute, for the menu bar item.
+        let samples = CPUHistory.samples(monitor.history, within: 60)
+        if let newest = samples.last {
             // Grow the window with the first minute of history so a fresh chart is not mostly empty.
-            let span = max(6, min(60, newest.date.timeIntervalSince(monitor.history.first?.date ?? newest.date)))
+            let span = max(6, min(60, newest.date.timeIntervalSince(samples.first?.date ?? newest.date)))
             let start = newest.date.addingTimeInterval(-span)
-            let peak = monitor.history.map(\.indexerCPU).max() ?? 0
-            let ceiling = [5.0, 10, 25, 50, 100].first(where: { $0 >= peak }) ?? (ceil(peak / 100) * 100)
+            let ceiling = IndexerMarks.ceiling(for: samples)
             VStack(alignment: .leading, spacing: 8) {
-                Chart {
-                    ForEach(monitor.history) { sample in
-                        AreaMark(x: .value("Time", sample.date), y: .value("Indexer CPU", sample.indexerCPU))
-                            .foregroundStyle(LinearGradient(colors: [.leaf.opacity(0.28), .leaf.opacity(0.02)],
-                                                            startPoint: .top, endPoint: .bottom))
-                        LineMark(x: .value("Time", sample.date), y: .value("Indexer CPU", sample.indexerCPU))
-                            .foregroundStyle(Color.leaf).lineStyle(StrokeStyle(lineWidth: 2))
-                    }
-                    PointMark(x: .value("Time", newest.date), y: .value("Indexer CPU", newest.indexerCPU))
-                        .foregroundStyle(Color.leaf).symbolSize(22)
-                }
+                Chart { IndexerMarks(samples: samples) }
                 .chartXScale(domain: start...newest.date)
                 .chartYScale(domain: 0...ceiling)
                 .chartXAxis {
@@ -203,7 +194,8 @@ private struct ShareBar: View {
 final class CPUMonitor: ObservableObject {
     private static let visibleInterval: TimeInterval = 3
     private static let backgroundInterval: TimeInterval = 10
-    private static let window: TimeInterval = 60
+    /// The menu bar item shows this much; the CPU page shows the last minute of it.
+    static let window: TimeInterval = 600
 
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
