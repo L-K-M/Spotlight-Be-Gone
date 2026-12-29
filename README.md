@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > LLM disclosure: This codebase was written with substantial help from large language models: AI coding agents working from the [`AGENTS.md`](AGENTS.md) brief in this repo.
 
-**Latest release:** v<!-- version -->1.2.0<!-- /version --> · [Download](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest)
+**Latest release:** v<!-- version -->1.3.0<!-- /version --> · [Download](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest)
 
 A native Mac utility for checking Spotlight CPU use, controlling indexing on individual local volumes, and managing the system metadata service.
 
