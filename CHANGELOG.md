@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Keep off…** appears only for the startup disk and disks mounted directly in
+  /Volumes, like the checkbox when you turn indexing off. Neither is offered for
+  a disk name with a tab or another control character, for which a rule was saved
+  that the drive monitor could never apply.
 - When a volume's status has to be read on its own, a report that names another
   disk, or none, no longer counts as that volume's indexing state.
 - Entries restored from the saved action log showed the time the app was

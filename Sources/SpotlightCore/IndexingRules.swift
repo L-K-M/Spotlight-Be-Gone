@@ -138,19 +138,32 @@ public enum IndexingRules {
     fail "macOS could not register this background rule. Review Login Items in System Settings."
     """#
 
-    // The monitor relocates a saved disk only as the startup disk or a direct child of
-    // /Volumes, so a rule for any other mount could never be applied.
     public static func canRemember(_ volume: Volume) -> Bool {
-        guard volume.uuid.flatMap(UUID.init(uuidString:)) != nil else { return false }
-        return volume.path == "/" || (volume.path as NSString).deletingLastPathComponent == "/Volumes"
+        (try? ruleID(for: volume)) != nil
+    }
+
+    // Keep in step with `identifyMount` in IndexingRuleProbe.swift. The monitor finds a
+    // saved disk only as the startup disk or a direct child of /Volumes whose name has
+    // no control characters, so a rule for any other mount could never be applied.
+    private static func ruleID(for volume: Volume) throws -> UUID {
+        guard let id = volume.uuid.flatMap(UUID.init(uuidString:)) else {
+            throw RuleError("A valid volume identifier is required.")
+        }
+        if volume.path == "/" { return id }
+
+        let prefix = "/Volumes/"
+        let name = volume.path.dropFirst(prefix.count)
+        guard volume.path.hasPrefix(prefix), !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+              !name.contains(where: \.isNewline),
+              !name.utf8.contains(where: { $0 < 32 || $0 == 127 }) else {
+            throw RuleError("Choose the startup disk or a disk mounted directly in /Volumes whose name has no line breaks or control characters.")
+        }
+        return id
     }
 
     static func installArguments(for volume: Volume) throws -> [String] {
-        guard let id = volume.uuid.flatMap(UUID.init(uuidString:)) else { throw RuleError("A valid volume identifier is required.") }
+        let id = try ruleID(for: volume)
         let path = spotlightMount(for: volume.path)
-        guard canRemember(volume), !path.utf8.contains(0), !path.contains(where: \.isNewline) else {
-            throw RuleError("Choose the startup disk or a locally mounted volume in /Volumes.")
-        }
         let plist: [String: Any] = [
             "Label": label(for: id), "Comment": volume.name,
             "AssociatedBundleIdentifiers": ["ch.lkmc.SpotlightBeGone"],
