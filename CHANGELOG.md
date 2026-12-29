@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Entries restored from the saved action log showed the time the app was
   launched instead of when each change ran. They keep their own time now.
+- When **Keep indexing off after restart or reconnect** was checked but turning
+  indexing off failed or could not be confirmed, the drive was silently not
+  remembered. The app now says so and how to remember it later.
 
 ## [1.3.0] - 2026-12-04
 
