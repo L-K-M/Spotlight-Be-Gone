@@ -14,8 +14,8 @@ final class DiagnosticReportTests: XCTestCase {
                                   detail: "launchctl reported state “running”.")
         let snapshot = Snapshot(volumes: [volume, unreadable], service: service, date: now)
         let sample = CPUSample(date: now, families: [
-            CPUFamily(name: CPUSample.indexerName, count: 1, percent: 80.1),
-            CPUFamily(name: "mds", count: 1, percent: 2.5),
+            CPUFamily(name: CPUSample.indexerName, processes: [CPUProcess(pid: 1, executable: "mdworker", percent: 80.1)]),
+            CPUFamily(name: "mds", processes: [CPUProcess(pid: 2, executable: "mds", percent: 2.5)]),
         ])
         let rule = RememberedDrive(id: UUID(), name: "Archive", loaded: false, lastExitStatus: 77, requiresApproval: false,
                                    usesDriveMonitor: true)

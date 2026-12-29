@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Choosing a row in the CPU page's process breakdown lists the processes behind
+  it with their PID and CPU, busiest first, and opens Activity Monitor.
 - The menu bar item's menu charts the Spotlight Indexer's CPU over the last ten
   minutes. Dragging the item out of the menu bar turns the setting off and brings
   the window back, so the app does not keep running unseen.

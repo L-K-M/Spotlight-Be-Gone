@@ -27,6 +27,21 @@ final class CPUTests: XCTestCase {
         XCTAssertEqual(sample.total, 128, accuracy: 0.001)
     }
 
+    func testAFamilyListsItsProcessesBusiestFirst() {
+        let earlier = [process(1, "mdworker_shared", 5), process(2, "mdworker", 5), process(3, "mdworker_shared", 5),
+                       process(4, "mds", 5)]
+        let later = [process(1, "mdworker_shared", 5), process(2, "mdworker", 6), process(3, "mdworker_shared", 5),
+                     process(4, "mds", 5.2)]
+        let sample = CPUSample.delta(from: earlier, to: later, over: 2, at: date)
+        let indexer = sample.families[0]
+        XCTAssertEqual(indexer.processes.map(\.pid), [2, 1, 3], "Equal readings keep their order by PID.")
+        XCTAssertEqual(indexer.processes.map(\.percent), [50, 0, 0])
+        XCTAssertEqual(indexer.processes[0].name, "mdworker")
+        XCTAssertEqual(indexer.count, 3)
+        XCTAssertEqual(indexer.percent, 50, accuracy: 0.001)
+        XCTAssertEqual(sample.families[1].processes.map(\.pid), [4])
+    }
+
     func testPestLevelFollowsTheIndexerShare() {
         XCTAssertEqual(PestLevel(indexerCPU: 0), .clear)
         XCTAssertEqual(PestLevel(indexerCPU: 0.9), .clear)

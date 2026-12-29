@@ -1,10 +1,26 @@
 import Foundation
 
+/// The CPU one process used in a sample, as a percentage of one core.
+public struct CPUProcess: Identifiable, Equatable, Sendable {
+    public let pid: Int32
+    public let executable: String
+    public let percent: Double
+    public var id: Int32 { pid }
+    public var name: String { (executable as NSString).lastPathComponent }
+}
+
 public struct CPUFamily: Identifiable, Sendable {
     public let name: String
-    public let count: Int
-    public let percent: Double
+    /// Busiest first.
+    public let processes: [CPUProcess]
     public var id: String { name }
+    public var count: Int { processes.count }
+    public var percent: Double { processes.reduce(0) { $0 + $1.percent } }
+
+    init(name: String, processes: [CPUProcess]) {
+        self.name = name
+        self.processes = processes.sorted { ($1.percent, $0.pid) < ($0.percent, $1.pid) }
+    }
 }
 
 // The badge stamp on the CPU page: how busy the Spotlight workers are in the latest sample.
@@ -82,7 +98,7 @@ public struct CPUSample: Identifiable, Sendable {
                              over interval: TimeInterval, at date: Date = Date()) -> CPUSample {
         guard interval > 0 else { return CPUSample(date: date, families: []) }
         let before = Dictionary(earlier.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
-        var totals: [String: (count: Int, percent: Double)] = [:]
+        var members: [String: [CPUProcess]] = [:]
         for process in later {
             guard let family = knownExecutables[process.executable] else { continue }
             var used = process.seconds
@@ -91,12 +107,10 @@ public struct CPUSample: Identifiable, Sendable {
                process.seconds >= previous.seconds {
                 used -= previous.seconds
             }
-            let previous = totals[family, default: (0, 0)]
-            totals[family] = (previous.count + 1, previous.percent + used / interval * 100)
+            members[family, default: []].append(CPUProcess(pid: process.pid, executable: process.executable,
+                                                           percent: used / interval * 100))
         }
-        var families: [CPUFamily] = totals.map { name, value in
-            CPUFamily(name: name, count: value.count, percent: value.percent)
-        }
+        var families = members.map { CPUFamily(name: $0, processes: $1) }
         // A fixed order keeps a family on the same row from sample to sample.
         families.sort { left, right in
             if (left.name == Self.indexerName) != (right.name == Self.indexerName) { return left.name == Self.indexerName }

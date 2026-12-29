@@ -7,6 +7,8 @@ struct CPUView: View {
     @ObservedObject var monitor: CPUMonitor
     let snapshot: Snapshot?
     let selectVolume: (Volume) -> Void
+    /// The family whose processes are listed in a popover.
+    @State private var listedFamily: String?
 
     private var latest: CPUSample? { monitor.history.last }
     // After a failed reading the last good one stays, marked as old.
@@ -108,9 +110,7 @@ struct CPUView: View {
                 Divider().gridCellUnsizedAxes(.horizontal)
                 ForEach(latest.families) { family in
                     GridRow {
-                        Text(verbatim: family.name).lineLimit(1).truncationMode(.middle)
-                            .font(family.name == CPUSample.indexerName ? .body.weight(.semibold) : .system(.callout, design: .monospaced))
-                            .accessibilityLabel("\(family.name), \(family.count) processes, \(percentage(family.percent)) CPU")
+                        familyButton(family)
                         ShareBar(fraction: latest.total > 0 ? family.percent / latest.total : 0)
                             .frame(width: 110).padding(.vertical, 3)
                         Text(verbatim: String(family.count)).accessibilityHidden(true)
@@ -122,6 +122,26 @@ struct CPUView: View {
         } else {
             Text(latest != nil ? "No monitored Spotlight processes are running." : "Waiting for a CPU sample.")
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(14)
+        }
+    }
+
+    private func familyButton(_ family: CPUFamily) -> some View {
+        Button { listedFamily = family.name } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: family.name).lineLimit(1).truncationMode(.middle)
+                    .font(family.name == CPUSample.indexerName ? .body.weight(.semibold) : .system(.callout, design: .monospaced))
+                Image(systemName: "info.circle").font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Show the processes in \(family.name)")
+        .accessibilityLabel("\(family.name), \(family.count) processes, \(percentage(family.percent)) CPU")
+        .accessibilityHint("Shows the processes.")
+        .popover(isPresented: Binding(get: { listedFamily == family.name },
+                                      set: { if !$0 { listedFamily = nil } })) {
+            // The row passes the newest sample, so an open list keeps up with it.
+            ProcessList(family: family, sampled: latest?.date)
         }
     }
 
