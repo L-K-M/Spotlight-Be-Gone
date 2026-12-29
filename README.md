@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > LLM disclosure: This codebase was written with substantial help from large language models: AI coding agents working from the [`AGENTS.md`](AGENTS.md) brief in this repo.
 
-**Latest release:** v<!-- version -->1.2.0<!-- /version --> · [Download](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest)
+**Latest release:** v<!-- version -->1.3.0<!-- /version --> · [Download](https://github.com/L-K-M/Spotlight-Be-Gone/releases/latest)
 
 A native Mac utility for checking Spotlight CPU use, controlling indexing on individual local volumes, and managing the system metadata service.
 
@@ -52,11 +52,11 @@ While the metadata service is unloaded, every volume shows **Service off** inste
 
 For a non-startup volume, confirm the action and choose the disk in the macOS file panel. The app remembers that selection for the session. Indexing switches run with your account’s existing access first. If the disk requires an administrator, the app’s secure dialog shows the password or smart-card challenge from the Mac’s installed `sudo`. The bundled askpass helper runs as your login user and sends your response directly to `sudo` through its private pipe. Disk changes use the logged-in administrator account and are verified against the refreshed Spotlight policy. If macOS has denied removable-storage access to the app, review its entry in **System Settings → Privacy & Security → Files & Folders**.
 
-**Remove index** shows the space allocated to the selected disk’s Spotlight index and carries the measurement into the removal confirmation. A measurement, including one made as administrator, is kept for the session until you refresh it, remove or rebuild the index, or the index appears or disappears; a restricted or failed check is tried again when you return to the disk. Use **Refresh index size** to measure again. If macOS restricts a directory, **Measure as administrator** requests permission for that read. For a macOS privacy restriction, **Open Full Disk Access** opens the app’s privacy settings. Refresh the size after changing access. Incomplete scans show their status. The measurement uses disk blocks, so APFS snapshots or shared blocks can affect the space ultimately recovered.
+Under **Remove index**, choose **Measure** to see the space allocated to the selected disk’s Spotlight index. The app does not scan a disk until you ask, and the removal confirmation shows the measurement if there is one. A measurement, including one made as administrator, is kept for the session until you refresh it or remove or rebuild the index. Use **Refresh index size** to measure again. If macOS restricts a directory, **Measure as administrator** requests permission for that read. For a macOS privacy restriction, **Open Full Disk Access** opens the app’s privacy settings. Refresh the size after changing access. Incomplete scans show their status. The measurement uses disk blocks, so APFS snapshots or shared blocks can affect the space ultimately recovered.
 
 ## Remembered drives
 
-Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. The option is offered for the startup disk and for disks mounted directly in **/Volumes**, the only places the monitor can find a disk again. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
+Leave **Keep indexing off after restart or reconnect** checked when you turn indexing off. The option is offered for the startup disk and for disks mounted directly in **/Volumes**, the only places the monitor can find a disk again. The app saves the rule only after the refreshed status shows indexing off; if it cannot confirm that, it says the drive was not remembered. For a drive with indexing already off, choose **Keep off…**. Administrator approval installs one launchd rule per selected filesystem UUID under `/Library/LaunchDaemons` and a shared, root-owned **Spotlight Drive Monitor** at `/Library/PrivilegedHelperTools/ch.lkmc.SpotlightBeGone.DriveMonitor.app`.
 
 macOS schedules the monitor at startup, on mounts, and every minute while the Mac is awake, even with Spotlight Be Gone closed. The monitor checks the mounted disk’s UUID and indexing state before turning indexing off. A rename preserves the rule. If multiple mounted disks share the same UUID, the monitor reports the conflict and waits.
 

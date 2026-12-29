@@ -109,7 +109,7 @@ public enum StatusProbe {
                         status = (.unknown, "The disk name spans multiple lines in the mdutil report.")
                     } else {
                         let single = await CommandRunner.read("/usr/bin/mdutil", ["-s", target])
-                        status = indexingStatus(code: single.status, output: single.output)
+                        status = singleIndexingStatus(single, target: target)
                     }
                     return await Volume(path: path, name: name, uuid: uuid, indexing: status.state,
                                         indexingDetail: status.detail, store: store)
@@ -156,6 +156,22 @@ public enum StatusProbe {
             if policy.state != .unknown { statuses[mount] = policy }
         }
         return statuses
+    }
+
+    // The report must name the selected volume, or another disk's policy could be taken
+    // for it. Only the server-wide "Spotlight server is disabled." may lack a path.
+    static func singleIndexingStatus(_ result: CommandResult, target: String) -> IndexPolicy {
+        if result.output.split(whereSeparator: \.isNewline).count == 2,
+           let observed = bulkIndexingStatuses(result, mountPaths: [target])[target] {
+            return observed
+        }
+        let parsed = indexingStatus(code: result.status, output: result.output)
+        let namesAVolume = result.output.split(whereSeparator: \.isNewline).contains { $0.hasPrefix("/") }
+        if parsed.state == .serverOff && !namesAVolume { return parsed }
+
+        let detail = parsed.state == .unknown ? parsed.detail
+            : "mdutil did not report a recognizable indexing policy for the selected volume."
+        return (.unknown, detail)
     }
 
     static func indexingStatus(code: Int32, output: String) -> (state: IndexingState, detail: String) {

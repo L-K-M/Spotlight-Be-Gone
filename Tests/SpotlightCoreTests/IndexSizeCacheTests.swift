@@ -51,37 +51,36 @@ final class IndexSizeCacheTests: XCTestCase {
         }
     }
 
-    func testAnAdministratorMeasurementSurvivesLeavingAndReturningToThePage() async {
+    func testNothingIsMeasuredUntilAskedAndTheReadingIsKept() async {
         let probe = FakeProbe([.needsAccess, size])
         let sizes = cache(probe)
-        await sizes.measure(disk())                   // first visit
+        XCTAssertNil(sizes.reading(for: disk()))
+        XCTAssertFalse(sizes.isMeasuring(disk()))
+        let before = await probe.calls
+        XCTAssertEqual(before, [], "Reading the cache must not start a scan.")
+
+        await sizes.measure(disk())
         XCTAssertEqual(sizes.reading(for: disk()), .needsAccess)
-        await sizes.measure(disk(), .administrator)   // Measure as administrator…
-        XCTAssertEqual(sizes.reading(for: disk()), size)
-        await sizes.measure(disk())                   // the page appears again
+        await sizes.measure(disk(), as: .administrator)
         XCTAssertEqual(sizes.reading(for: disk()), size)
         let calls = await probe.calls
         XCTAssertEqual(calls, [false, true])
     }
 
-    func testRestrictedReadingsAreRetriedAndRefreshMeasuresAgain() async {
-        let probe = FakeProbe([.privacyRestricted, .empty, .absent])
+    func testADiskWithoutAnIndexNeedsNoMeasurement() async {
+        let probe = FakeProbe([size])
         let sizes = cache(probe)
-        await sizes.measure(disk())
-        await sizes.measure(disk())                   // access may have been granted since
-        XCTAssertEqual(sizes.reading(for: disk()), .empty)
-        await sizes.measure(disk(), .refresh)
-        XCTAssertEqual(sizes.reading(for: disk()), .absent)
+        XCTAssertEqual(sizes.reading(for: disk(store: .absent)), .absent)
         let calls = await probe.calls
-        XCTAssertEqual(calls, [false, false, false])
+        XCTAssertEqual(calls, [])
     }
 
-    func testAChangedIndexIsMeasuredSeparately() async {
-        let probe = FakeProbe([size, .absent])
+    func testAReadingAppliesOnlyToTheIndexStateItWasMadeIn() async {
+        let probe = FakeProbe([size])
         let sizes = cache(probe)
         await sizes.measure(disk(store: .present))
-        await sizes.measure(disk(store: .absent))
         XCTAssertEqual(sizes.reading(for: disk(store: .present)), size)
+        XCTAssertNil(sizes.reading(for: disk(store: .unknown)))
         XCTAssertEqual(sizes.reading(for: disk(store: .absent)), .absent)
     }
 
@@ -91,7 +90,7 @@ final class IndexSizeCacheTests: XCTestCase {
                            indexingDetail: "", store: .present)
         let probe = FakeProbe([size, size, rebuilt])
         let sizes = cache(probe)
-        await sizes.measure(disk(), .administrator)
+        await sizes.measure(disk(), as: .administrator)
         await sizes.measure(other)
         sizes.discardReadings(for: disk(store: .absent))  // any store state names the same volume
         XCTAssertNil(sizes.reading(for: disk()))
@@ -109,22 +108,22 @@ final class IndexSizeCacheTests: XCTestCase {
         sizes.discardReadings(for: disk())
         await probe.release()
         await before.value
+        XCTAssertFalse(sizes.isMeasuring(disk()))
         XCTAssertNil(sizes.reading(for: disk()), "A size read before the rebuild finished must not appear.")
     }
 
-    func testReturningDuringAMeasurementDoesNotStartAnother() async {
+    func testProgressShowsUntilTheMeasurementEnds() async {
         let probe = FakeProbe([size])
         await probe.hold()
         let sizes = cache(probe)
-        let first = Task { await sizes.measure(disk()) }
+        let measurement = Task { await sizes.measure(disk()) }
         while await probe.calls.isEmpty { await Task.yield() }
-        XCTAssertNil(sizes.reading(for: disk()), "Measuring…")
-        await sizes.measure(disk())                   // the page appears again meanwhile
+        XCTAssertTrue(sizes.isMeasuring(disk()))
+        XCTAssertNil(sizes.reading(for: disk()))
         await probe.release()
-        await first.value
+        await measurement.value
+        XCTAssertFalse(sizes.isMeasuring(disk()))
         XCTAssertEqual(sizes.reading(for: disk()), size)
-        let calls = await probe.calls
-        XCTAssertEqual(calls.count, 1)
     }
 
     func testANewerMeasurementOwnsTheResult() async {
@@ -133,7 +132,7 @@ final class IndexSizeCacheTests: XCTestCase {
         let sizes = cache(probe)
         let stale = Task { await sizes.measure(disk()) }
         while await probe.calls.isEmpty { await Task.yield() }
-        let newer = Task { await sizes.measure(disk(), .administrator) }
+        let newer = Task { await sizes.measure(disk(), as: .administrator) }
         while await probe.calls.count < 2 { await Task.yield() }
         await probe.release()                         // the first reply is .needsAccess
         await stale.value

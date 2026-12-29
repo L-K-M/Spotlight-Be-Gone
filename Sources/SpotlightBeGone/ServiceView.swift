@@ -22,7 +22,7 @@ struct ServiceView: View {
                         title: "Service status",
                         value: service.runtime,
                         symbol: "waveform.path.ecg",
-                        tint: service.runtime == "Running" ? .teal : .secondary
+                        tint: service.runtime == "Running" ? .leaf : .secondary
                     )
                     MetricCard(
                         title: "Launch policy",

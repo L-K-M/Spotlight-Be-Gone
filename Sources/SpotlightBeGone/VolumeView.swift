@@ -11,13 +11,6 @@ struct VolumeView: View {
     let openService: () -> Void
     let request: (OperationKind, IndexSizeReading?) -> Void
 
-    private struct SizeTarget: Hashable {
-        let path: String
-        let uuid: String?
-        let store: StoreState
-    }
-
-    private var target: SizeTarget { SizeTarget(path: volume.path, uuid: volume.uuid, store: volume.store) }
     private var currentSize: IndexSizeReading? { sizes.reading(for: volume) }
 
     private var indexingOff: Bool { [.disabled, .searchDisabled].contains(volume.indexing) }
@@ -31,7 +24,7 @@ struct VolumeView: View {
                 MetricCard(title: "File indexing", value: indexingValue, symbol: "magnifyingglass",
                            tint: volume.indexing == .enabled ? .leaf : .secondary)
                 MetricCard(title: "Index directory", value: volume.store.rawValue, symbol: "folder",
-                           tint: volume.store == .present ? .blue : .secondary)
+                           tint: volume.store == .present ? .ochre : .secondary)
             }
             ActionGroup(title: "Volume controls") {
                 if volume.indexing == .serverOff {
@@ -47,7 +40,7 @@ struct VolumeView: View {
                 }.disabled(!indexingOff || volume.store == .absent)
                 indexSizeRow
                 Divider()
-                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…") {
+                ActionRow(title: "Rebuild index", detail: rebuildHint, button: "Rebuild…", destructive: true) {
                     request(.rebuildIndex, nil)
                 }.disabled(volume.indexing != .enabled)
             }
@@ -68,7 +61,6 @@ struct VolumeView: View {
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
         }
-        .task(id: target) { await sizes.measure(volume) }
     }
 
     @ViewBuilder
@@ -91,7 +83,7 @@ struct VolumeView: View {
             ActionRow(title: "Remembered drive", detail: rule.ruleStatus, button: "Manage rule") {
                 manageRules()
             }
-        } else if indexingOff {
+        } else if indexingOff && IndexingRules.canRemember(volume) {
             Divider()
             ActionRow(title: "Keep indexing off", detail: "Reapply this setting after a restart or reconnect.",
                       button: "Keep off…", action: remember)
@@ -105,12 +97,14 @@ struct VolumeView: View {
     }
 
     private var indexSizeRow: some View {
-        HStack(spacing: 12) {
+        let measuring = sizes.isMeasuring(volume)
+        return HStack(spacing: 12) {
             Image(systemName: "internaldrive").foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text("Index size on disk").foregroundStyle(.secondary)
-                    Text(currentSize?.displayText ?? "Measuring…").fontWeight(.semibold).monospacedDigit()
+                    Text(currentSize?.displayText ?? (measuring ? "Measuring…" : "Not measured"))
+                        .fontWeight(.semibold).monospacedDigit()
                 }
                 if let currentSize {
                     Text(currentSize.detail).font(.caption).foregroundStyle(.secondary)
@@ -118,20 +112,31 @@ struct VolumeView: View {
                 }
             }
             Spacer(minLength: 0)
-            if currentSize == .needsAccess {
-                Button("Measure as administrator…") { Task { await sizes.measure(volume, .administrator) } }
-            } else if currentSize == .privacyRestricted,
-                      let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                Link("Open Full Disk Access…", destination: settings)
+            if measuring {
+                ProgressView().controlSize(.small).accessibilityLabel("Measuring index size")
+            } else if volume.store != .absent {
+                measureButtons
             }
-            Button { Task { await sizes.measure(volume, .refresh) } } label: {
-                Image(systemName: "arrow.clockwise")
-            }
-            .help("Refresh index size").accessibilityLabel("Refresh index size")
-            .disabled(currentSize == nil)
         }
         .font(.callout)
         .padding(.horizontal, 16).padding(.bottom, 12)
+    }
+
+    @ViewBuilder
+    private var measureButtons: some View {
+        if currentSize == .needsAccess {
+            Button("Measure as administrator…") { Task { await sizes.measure(volume, as: .administrator) } }
+        } else if currentSize == .privacyRestricted,
+                  let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+            Link("Open Full Disk Access…", destination: settings)
+        }
+        if currentSize == nil {
+            Button("Measure") { Task { await sizes.measure(volume) } }
+                .accessibilityHint("Reads how much space the index of this disk uses.")
+        } else {
+            Button { Task { await sizes.measure(volume) } } label: { Image(systemName: "arrow.clockwise") }
+                .help("Refresh index size").accessibilityLabel("Refresh index size")
+        }
     }
 
     private var indexingValue: String {

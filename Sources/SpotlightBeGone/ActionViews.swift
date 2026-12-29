@@ -43,7 +43,7 @@ struct ConfirmView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(request.targetName).font(.headline)
                 if request.kind == .eraseIndex {
-                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Measurement pending"))
+                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Not measured"))
                         .font(.callout.weight(.medium))
                     if case .measured = request.indexSize {
                         Text(request.indexSize?.detail ?? "").font(.caption).foregroundStyle(.secondary)
@@ -88,7 +88,8 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
-    let report: String
+    /// Built when the user copies it, so it holds the latest status and sample.
+    let report: () -> String
     @State private var copied = false
 
     // Entries survive relaunches, so an older one needs its day as well as its time.
@@ -105,7 +106,7 @@ struct LogView: View {
             HStack(spacing: 10) {
                 Button {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(report, forType: .string)
+                    NSPasteboard.general.setString(report(), forType: .string)
                     copied = true
                 } label: {
                     Label("Copy diagnostic report", systemImage: "doc.on.doc")
@@ -126,8 +127,12 @@ struct LogView: View {
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
-                        Label(entry.outcome.rawValue, systemImage: entry.outcome.symbol)
-                            .font(.callout.weight(.semibold)).foregroundStyle(entry.outcome.color)
+                        Label {
+                            Text(entry.outcome.rawValue)
+                        } icon: {
+                            Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
+                        }
+                        .font(.callout.weight(.semibold))
                         Spacer()
                         Text(Self.timestamp(entry.date)).font(.caption).foregroundStyle(.secondary)
                     }

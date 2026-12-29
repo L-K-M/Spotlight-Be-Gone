@@ -3,10 +3,11 @@ import Foundation
 
 /// Keeps index size readings for the session, so leaving a volume's page does not
 /// discard a measurement, in particular one the user authorized as administrator.
+/// A scan can keep a disk busy, so nothing is measured until the user asks.
 @MainActor
 public final class IndexSizeCache: ObservableObject {
     /// A reading belongs to one mounted volume and one observed index state. When the
-    /// index appears or disappears, the store state changes and the disk is measured again.
+    /// index appears or disappears, the store state changes and the reading no longer applies.
     struct Key: Hashable {
         let path: String
         let uuid: String?
@@ -16,7 +17,7 @@ public final class IndexSizeCache: ObservableObject {
     public typealias Measure = @Sendable (Volume, _ authorized: Bool) async -> IndexSizeReading
 
     @Published private var readings: [Key: IndexSizeReading] = [:]
-    private var inFlight: [Key: UUID] = [:]
+    @Published private var inFlight: [Key: UUID] = [:]
     private let measureVolume: Measure
 
     public init(measure: @escaping Measure = { await IndexSizeProbe.measure($0, authorized: $1) }) {
@@ -27,19 +28,17 @@ public final class IndexSizeCache: ObservableObject {
         Key(path: volume.path, uuid: volume.uuid, store: volume.store)
     }
 
-    /// The latest reading, or nil while the first measurement runs.
+    /// The latest reading, or nil if there is none yet. A disk without an index
+    /// directory needs no measurement.
     public func reading(for volume: Volume) -> IndexSizeReading? {
-        readings[Self.key(for: volume)]
+        volume.store == .absent ? .absent : readings[Self.key(for: volume)]
     }
 
-    public enum Mode: Sendable {
-        /// Reuse a complete reading; otherwise measure without privileges.
-        case whenNeeded
-        /// Measure again without privileges.
-        case refresh
-        /// Measure as administrator.
-        case administrator
+    public func isMeasuring(_ volume: Volume) -> Bool {
+        inFlight[Self.key(for: volume)] != nil
     }
+
+    public enum Access: Sendable { case user, administrator }
 
     /// Whether a finished change leaves a volume's readings stale. Removing or rebuilding
     /// changes the index, and a rebuild usually leaves its store present, so the store
@@ -62,31 +61,15 @@ public final class IndexSizeCache: ObservableObject {
         for key in inFlight.keys where matches(key) { inFlight[key] = nil }
     }
 
-    public func measure(_ volume: Volume, _ mode: Mode = .whenNeeded) async {
+    public func measure(_ volume: Volume, as access: Access = .user) async {
         let key = Self.key(for: volume)
-        if mode == .whenNeeded {
-            // A complete size stays valid until the user refreshes it or the index changes.
-            // Restricted or failed readings are retried, since access may have changed.
-            if let cached = readings[key], cached.isComplete { return }
-            if inFlight[key] != nil { return }
-        }
         let id = UUID()
         inFlight[key] = id
         readings[key] = nil
-        let result = await measureVolume(volume, mode == .administrator)
+        let result = await measureVolume(volume, access == .administrator)
         // A newer request for the same volume owns the result.
         guard inFlight[key] == id else { return }
         inFlight[key] = nil
         readings[key] = result
-    }
-}
-
-extension IndexSizeReading {
-    /// True for a reading that reflects the whole index, rather than a denial or failure.
-    public var isComplete: Bool {
-        switch self {
-        case .measured, .empty, .absent: return true
-        case .needsAccess, .privacyRestricted, .unavailable: return false
-        }
     }
 }
