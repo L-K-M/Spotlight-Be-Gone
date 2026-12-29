@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The confirmation button no longer dims for a moment every 15 seconds while
+  the background status check runs. A change confirmed during the check
+  starts as soon as it finishes.
+
+### Fixed
+
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
+- When **Keep indexing off after restart or reconnect** was checked but turning
+  indexing off failed or could not be confirmed, the drive was silently not
+  remembered. The app now says so and how to remember it later.
+- The window no longer re-renders every page on each 3-second CPU sample; only
+  the views that show a sample observe them, and the diagnostic report is built
+  when you copy it.
+- The footer no longer flashes a spinner and disables **Refresh** during the
+  background status check every 15 seconds. Progress shows for a refresh you
+  start, and a refresh requested while a background check runs reads the
+  system again once it finishes.
+
+## [1.3.0] - 2026-12-04
+
+### Changed
+
 - The result banner steps aside after eight seconds once a change was verified,
   requested or cancelled; a failed or unconfirmed change stays until dismissed.
   Opening the action log from the sidebar also clears the banner.
@@ -29,13 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The window no longer re-renders every page on each 3-second CPU sample; only
-  the views that show a sample observe them, and the diagnostic report is built
-  when you copy it.
-- The footer no longer flashes a spinner and disables **Refresh** during the
-  background status check every 15 seconds. Progress shows for a refresh you
-  start, and a refresh requested while a background check runs reads the
-  system again once it finishes.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
@@ -104,8 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2] - 2026-12-01
 
-Released as the tag `v1.2`. The version in `Info.plist` was later bumped to
-1.2.0 without a tag; the next `scripts/release.sh X.Y.Z` lines the two up.
+Released as the tag `v1.2`.
 
 ### Added
 

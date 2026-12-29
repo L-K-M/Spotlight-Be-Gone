@@ -35,6 +35,24 @@ final class OperationTests: XCTestCase {
         }
     }
 
+    func testRememberingADriveNeedsAVerifiedChangeAndReportsASkip() {
+        let stop = OperationRequest(.stopIndexing, volume: disk())
+        XCTAssertEqual(stop.rememberFollowUp(requested: true, outcome: .verified), .install)
+        XCTAssertEqual(stop.rememberFollowUp(requested: true, outcome: .cancelled), .none)
+        for outcome in [OperationOutcome.unconfirmed, .failed, .requested] {
+            guard case .skipped(let reason) = stop.rememberFollowUp(requested: true, outcome: outcome) else {
+                return XCTFail("A requested rule must not be dropped silently after \(outcome.rawValue).")
+            }
+            XCTAssertTrue(reason.hasPrefix("Not remembered:"), reason)
+            XCTAssertLessThanOrEqual(reason.count, 110, "The banner shows two lines at the minimum window width.")
+        }
+        for outcome in [OperationOutcome.verified, .unconfirmed, .failed, .cancelled, .requested] {
+            XCTAssertEqual(stop.rememberFollowUp(requested: false, outcome: outcome), .none)
+            XCTAssertEqual(OperationRequest(.startIndexing, volume: disk()).rememberFollowUp(requested: true, outcome: outcome), .none)
+            XCTAssertEqual(OperationRequest(.stopIndexing).rememberFollowUp(requested: true, outcome: outcome), .none)
+        }
+    }
+
     func testExternalVolumeSelectionAcceptsOnlyTheSelectedMount() {
         let target = "/Volumes/Léa’s backup"
         XCTAssertTrue(VolumeAccess.matches(URL(fileURLWithPath: target), path: target))

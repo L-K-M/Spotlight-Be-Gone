@@ -189,6 +189,35 @@ public struct OperationRequest: Identifiable, Codable, Sendable {
     }
 }
 
+/// What happens to a checked "Keep indexing off" box once the indexing change finished.
+public enum RememberFollowUp: Equatable, Sendable {
+    /// Not requested, or the user cancelled authorization: nothing to save or report.
+    case none
+    /// The change verified, so save the rule.
+    case install
+    /// Requested, but the change did not verify. The rule is not saved; tell the user why.
+    case skipped(String)
+}
+
+extension OperationRequest {
+    // Saving the rule needs a verified "off" state: the monitor would otherwise
+    // enforce a setting the user cannot see took effect. A skip must be reported.
+    public func rememberFollowUp(requested: Bool, outcome: OperationOutcome) -> RememberFollowUp {
+        guard requested, kind == .stopIndexing, volume != nil else { return .none }
+        switch outcome {
+        case .verified:
+            return .install
+        case .cancelled:
+            return .none
+        // The banner shows two lines, so keep the remedy within them at the minimum window width.
+        case .failed:
+            return .skipped("Not remembered: indexing could not be turned off. Turn it off again to remember this drive.")
+        case .unconfirmed, .requested:
+            return .skipped("Not remembered: Spotlight did not confirm indexing is off. Choose Keep off… once the disk shows Off.")
+        }
+    }
+}
+
 private struct RequestError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
