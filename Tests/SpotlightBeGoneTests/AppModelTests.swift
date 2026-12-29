@@ -79,4 +79,130 @@ final class AppModelTests: XCTestCase {
         XCTAssertFalse(model.refreshing)
         XCTAssertFalse(model.showsRefreshProgress)
     }
+
+    // MARK: Turning off several disks
+
+    /// Stands in for the system: it keeps each disk's state and runs no command.
+    private actor FakeSystem {
+        private(set) var ran: [String] = []
+        private var states: [(name: String, state: IndexingState)]
+        private let results: [String: CommandResult]
+        /// Reads that still show the state before a change, as macOS sometimes does.
+        private var staleReads: Int
+        private var gate: CheckedContinuation<Void, Never>?
+        private var holds: Bool
+
+        init(_ names: [String], results: [String: CommandResult] = [:], staleReads: Int = 0, holds: Bool = false) {
+            states = names.map { ($0, .enabled) }
+            self.results = results
+            self.staleReads = staleReads
+            self.holds = holds
+        }
+
+        func run(_ request: OperationRequest) async -> CommandResult {
+            ran.append(request.targetName)
+            if holds {
+                await withCheckedContinuation { gate = $0 }
+                holds = false
+            }
+            if let result = results[request.targetName] { return result }
+            if let index = states.firstIndex(where: { $0.name == request.targetName }) { states[index].state = .disabled }
+            return CommandResult(status: 0, output: "")
+        }
+
+        func release() { gate?.resume(); gate = nil }
+
+        func read() -> Snapshot {
+            let stale = staleReads > 0 && !ran.isEmpty
+            if stale { staleReads -= 1 }
+            return Snapshot(volumes: states.map { AppModelTests.disk($0.name, stale ? .enabled : $0.state) },
+                            service: ServiceInfo(runtime: "Running", pid: 1, override: "Enabled", sip: "Enabled", detail: ""),
+                            date: Date())
+        }
+    }
+
+    nonisolated private static func disk(_ name: String, _ state: IndexingState = .enabled,
+                                         uuid: String? = "F58D5A71-D4E7-483E-B850-373F8F752411") -> Volume {
+        Volume(path: "/Volumes/" + name, name: name, uuid: uuid, indexing: state, indexingDetail: "", store: .present)
+    }
+
+    private func model(_ system: FakeSystem) -> AppModel {
+        AppModel(logURL: log, run: { await system.run($0) }, readStatus: { await system.read() })
+    }
+
+    private func requests(_ names: String...) -> [OperationRequest] {
+        names.map { OperationRequest(.stopIndexing, volume: Self.disk($0)) }
+    }
+
+    func testSeveralDisksAreTurnedOffInOrderAndLogged() async {
+        let system = FakeSystem(["A", "B", "C"], staleReads: 1)
+        let model = model(system)
+        var running: [String?] = []
+        let watcher = model.$running.dropFirst().sink { running.append($0?.targetName) }
+        defer { watcher.cancel() }
+
+        await model.turnOff(requests("A", "B", "C"))
+
+        let ran = await system.ran
+        XCTAssertEqual(ran, ["A", "B", "C"])
+        // The first status read was still old. It is checked again, not called unconfirmed.
+        XCTAssertEqual(model.entries.map(\.outcome), [.verified, .verified, .verified])
+        XCTAssertEqual(ActivityLogStore.load(ActivityEntry.self, from: log).map(\.request.targetName), ["C", "B", "A"])
+        XCTAssertEqual(model.notice?.outcome, .verified)
+        XCTAssertEqual(model.notice?.text, "Indexing is off on all 3 disks.")
+        XCTAssertEqual(running, ["A", "A", "B", "C", nil], "No gap in which another change could start.")
+        XCTAssertNil(model.progress)
+    }
+
+    func testCancellingOneRequestLeavesTheRemainingDisksAlone() async {
+        let system = FakeSystem(["A", "B", "C"], results: ["B": CommandResult(status: -128, output: "")])
+        let model = model(system)
+        await model.turnOff(requests("A", "B", "C"))
+
+        let ran = await system.ran
+        XCTAssertEqual(ran, ["A", "B"], "No further prompt after a cancel.")
+        XCTAssertEqual(model.entries.map(\.outcome), [.cancelled, .verified])
+        XCTAssertEqual(model.notice?.outcome, .cancelled)
+        XCTAssertEqual(model.notice?.text, "Indexing is confirmed off on 1 of 3 disks. You cancelled, so the app stopped there.")
+    }
+
+    func testAFailedDiskDoesNotStopTheOthersAndIsNotHiddenByThem() async {
+        let system = FakeSystem(["A", "B"], results: ["A": CommandResult(status: 1, output: "The volume at this path has changed.")])
+        let model = model(system)
+        await model.turnOff(requests("A", "B"))
+
+        XCTAssertEqual(model.entries.map(\.outcome), [.verified, .failed])
+        XCTAssertEqual(model.notice?.outcome, .failed)
+        XCTAssertEqual(model.notice?.text, "Indexing is confirmed off on 1 of 2 disks. The log shows what went wrong.")
+    }
+
+    func testNothingElseStartsWhileSeveralDisksAreTurnedOff() async {
+        let system = FakeSystem(["A", "B"], holds: true)
+        let model = model(system)
+        let run = Task { await model.turnOff(requests("A", "B")) }
+        while await system.ran.isEmpty { await Task.yield() }
+        XCTAssertEqual(model.progress?.disk, 1)
+        XCTAssertEqual(model.progress?.count, 2)
+
+        await model.apply(harmless, remember: false)
+        await model.turnOff(requests("B"))
+        await model.refresh(.user)
+        XCTAssertFalse(model.refreshing)
+        XCTAssertTrue(model.entries.isEmpty)
+
+        await system.release()
+        await run.value
+        let ran = await system.ran
+        XCTAssertEqual(ran, ["A", "B"])
+        XCTAssertEqual(model.entries.count, 2)
+    }
+
+    func testOnlyIndexedDisksWithAnIdentifierAreOffered() {
+        let snapshot = Snapshot(volumes: [Self.disk("On"), Self.disk("Off", .disabled), Self.disk("No ID", uuid: nil),
+                                          Self.disk("Unknown", .unknown), Self.disk("Service off", .serverOff)],
+                                service: ServiceInfo(runtime: "Running", pid: 1, override: "Enabled", sip: "Enabled", detail: ""),
+                                date: Date())
+        XCTAssertEqual(AppModel.disksToTurnOff(in: snapshot).map(\.name), ["On"])
+        XCTAssertTrue(AppModel.disksToTurnOff(in: nil).isEmpty)
+    }
 }

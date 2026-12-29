@@ -40,12 +40,14 @@ private enum Page: Hashable {
 
 private enum PendingChange: Identifiable {
     case operation(OperationRequest)
+    case turnOff([OperationRequest])
     case remember(Volume)
     case forget(RememberedDrive)
 
     var id: String {
         switch self {
         case .operation(let request): return request.id.uuidString
+        case .turnOff(let requests): return "turnOff/" + requests.map(\.id.uuidString).joined(separator: "/")
         case .remember(let volume): return "remember/" + (volume.uuid ?? volume.path)
         case .forget(let rule): return "forget/" + rule.id.uuidString
         }
@@ -121,7 +123,9 @@ struct ContentView: View {
                     Group {
                         switch page {
                         case .cpu:
-                            CPUView(monitor: cpu, snapshot: model.snapshot) { page = .volume($0.path) }
+                            CPUView(monitor: cpu, snapshot: model.snapshot, busy: model.running != nil || model.ruleBusy,
+                                    turnOff: { disks in pending = .turnOff(disks.map { OperationRequest(.stopIndexing, volume: $0) }) },
+                                    selectVolume: { page = .volume($0.path) })
                         case .log:
                             LogView(entries: model.entries, report: { diagnosticReport })
                         case .remembered:
@@ -162,11 +166,10 @@ struct ContentView: View {
                     }
                     .font(.callout).padding(12).background(.regularMaterial)
                 }
-                if let entry = model.notice, page != .log {
+                if let notice = model.notice, page != .log {
                     HStack(spacing: 10) {
-                        Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
-                        let summary = "\(entry.request.kind.rawValue) · \(entry.request.targetName) · \(entry.outcome.rawValue)"
-                        Text(verbatim: summary).lineLimit(2).help(summary)
+                        Image(systemName: notice.outcome.symbol).foregroundStyle(notice.outcome.color)
+                        Text(verbatim: notice.text).lineLimit(2).help(notice.text)
                         Spacer()
                         Button("View log") {
                             page = .log
@@ -189,9 +192,9 @@ struct ContentView: View {
         // A settled result has done its job once read; a failure or an unconfirmed
         // change stays until it is dismissed.
         .task(id: model.notice?.id) {
-            guard let entry = model.notice, Self.settledOutcomes.contains(entry.outcome) else { return }
+            guard let notice = model.notice, Self.settledOutcomes.contains(notice.outcome) else { return }
             try? await Task.sleep(for: .seconds(8))
-            if !Task.isCancelled, model.notice?.id == entry.id { model.notice = nil }
+            if !Task.isCancelled, model.notice?.id == notice.id { model.notice = nil }
         }
         .onChange(of: page) { _, selected in
             selected.persist()
@@ -213,6 +216,13 @@ struct ContentView: View {
                 } apply: { remember in
                     pending = nil
                     Task { await apply(request, remember: remember) }
+                }
+            case .turnOff(let requests):
+                TurnOffConfirmation(requests: requests, busy: busy) {
+                    pending = nil
+                } apply: {
+                    pending = nil
+                    Task { await model.turnOff(requests) }
                 }
             case .remember(let volume):
                 RuleConfirmation(name: volume.name, uuid: volume.uuid, forgetting: false, busy: busy) {
@@ -367,7 +377,10 @@ struct ContentView: View {
             } else {
                 Image(systemName: "clock").foregroundStyle(.secondary)
             }
-            if let running = model.running { Text("\(running.kind.rawValue) · \(running.targetName)…") }
+            if let running = model.running {
+                Text("\(running.kind.rawValue) · \(running.targetName)…"
+                     + (model.progress.map { " (\($0.disk) of \($0.count))" } ?? ""))
+            }
             else if model.ruleBusy { Text("Updating remembered drives…") }
             else if let snapshot = model.snapshot { Text("Status checked \(snapshot.date.formatted(date: .omitted, time: .standard))") }
             else { Text("Reading system status…") }

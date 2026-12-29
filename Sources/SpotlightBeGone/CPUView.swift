@@ -6,6 +6,9 @@ import SwiftUI
 struct CPUView: View {
     @ObservedObject var monitor: CPUMonitor
     let snapshot: Snapshot?
+    /// A change is running, so another cannot start.
+    let busy: Bool
+    let turnOff: ([Volume]) -> Void
     let selectVolume: (Volume) -> Void
     /// The family whose processes are listed in a popover.
     @State private var listedFamily: String?
@@ -171,6 +174,11 @@ struct CPUView: View {
                     .help("Manage indexing on \(volume.name)")
                     .accessibilityLabel("Manage indexing on \(volume.name)")
                 }
+            }
+            let disks = AppModel.disksToTurnOff(in: snapshot)
+            if disks.count > 1 {
+                Button("Turn off indexing on \(disks.count) disks…") { turnOff(disks) }
+                    .controlSize(.small).disabled(busy)
             }
         }
     }

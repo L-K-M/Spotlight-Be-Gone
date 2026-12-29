@@ -66,6 +66,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- When indexing is on for more than one disk, the CPU page offers to turn it off
+  on all of them, one after the other. The confirmation shows every command, each
+  disk is verified and logged like a single change, and cancelling one request
+  leaves the remaining disks as they are.
 - Choosing a row in the CPU page's process breakdown lists the processes behind
   it with their PID and CPU, busiest first, and opens Activity Monitor.
 - The menu bar item's menu charts the Spotlight Indexer's CPU over the last ten

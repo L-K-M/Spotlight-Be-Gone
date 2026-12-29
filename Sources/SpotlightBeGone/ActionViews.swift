@@ -86,6 +86,48 @@ struct ConfirmView: View {
     }
 }
 
+struct TurnOffConfirmation: View {
+    let requests: [OperationRequest]
+    let busy: Bool
+    let cancel: () -> Void
+    let apply: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "lock.shield").font(.largeTitle).foregroundStyle(Color.leaf)
+            Text("Turn off indexing on \(requests.count) disks?").font(.title2.bold())
+            Text("Stop updating the file index on these disks. Finder and apps that use Spotlight may return incomplete results.")
+                .fixedSize(horizontal: false, vertical: true)
+            // Keep the buttons on screen on a Mac with many disks. The height cuts a row in
+            // half, which shows that the list goes on.
+            Group {
+                if requests.count > 4 { ScrollView { commands }.frame(height: 238) } else { commands }
+            }
+            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+            Text("The disks are changed one after the other, and macOS may ask for access or an administrator for each. If you cancel a request, the remaining disks stay as they are. To keep a disk off after a restart or reconnect, choose Keep off… on its page afterwards.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button("Turn off on \(requests.count) disks", action: apply)
+                    .buttonStyle(.borderedProminent).tint(.leaf).disabled(busy)
+            }
+        }.padding(24).frame(width: 440)
+    }
+
+    private var commands: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(requests) { request in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: request.targetName).font(.headline)
+                    Text(verbatim: request.preview).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct LogView: View {
     let entries: [ActivityEntry]
     /// Built when the user copies it, so it holds the latest status and sample.
