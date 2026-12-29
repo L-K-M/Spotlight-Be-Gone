@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- When a volume's status has to be read on its own, a report that names another
+  disk, or none, no longer counts as that volume's indexing state.
 - Entries restored from the saved action log showed the time the app was
   launched instead of when each change ran. They keep their own time now.
 - When **Keep indexing off after restart or reconnect** was checked but turning

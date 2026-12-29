@@ -15,6 +15,27 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(StatusProbe.indexingStatus(code: 1, output: path + "Indexing enabled.").state, .unknown)
     }
 
+    func testSingleVolumeReportRequiresOneMatchingStanza() {
+        let target = "/Volumes/Backup disk"
+        func status(_ output: String, code: Int32 = 0) -> IndexingState {
+            StatusProbe.singleIndexingStatus(CommandResult(status: code, output: output), target: target).state
+        }
+        XCTAssertEqual(status("/Volumes/Backup disk:\n\tIndexing enabled."), .enabled)
+        XCTAssertEqual(status("/System/Volumes/Data/Volumes/Backup disk:\n\tIndexing disabled. "), .disabled)
+        XCTAssertEqual(status("/Volumes/Backup disk 2:\n\tIndexing enabled."), .unknown)
+        XCTAssertEqual(status("Indexing enabled."), .unknown)
+        XCTAssertEqual(status("/Volumes/Backup disk:\n\tIndexing enabled.\n/Volumes/Other:"), .unknown)
+        XCTAssertEqual(status("/Volumes/Backup disk:\n/Volumes/Backup disk:\n\tIndexing enabled."), .unknown)
+        XCTAssertEqual(status("/Volumes/Backup disk:\n\tIndexing enabled.", code: 1), .unknown)
+        // This message is about the whole service, so mdutil may print it without a path.
+        XCTAssertEqual(status("Spotlight server is disabled."), .serverOff)
+        XCTAssertEqual(status("/Volumes/Backup disk:\n\tSpotlight server is disabled."), .serverOff)
+        XCTAssertEqual(status("/Volumes/Other:\n\tSpotlight server is disabled."), .unknown)
+        XCTAssertEqual(status("Spotlight server is disabled.", code: 1), .unknown)
+        let failure = CommandResult(status: -1, output: "The status check timed out.")
+        XCTAssertEqual(StatusProbe.singleIndexingStatus(failure, target: target).detail, failure.output)
+    }
+
     func testBulkReportUsesExactMountedPathsAndDistinctStartupStanzas() {
         let report = """
         /:
