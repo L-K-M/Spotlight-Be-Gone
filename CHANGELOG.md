@@ -9,6 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The result banner names the disk or service it is about. In the action log and
+  under **Remembered drives** only the status symbol is coloured, so the text
+  stays readable, and a rule that has not run yet shows a clock.
+- A newly saved drive rule names Spotlight Be Gone as its app, so that Login
+  Items in System Settings can list the rule under the app.
+- The confirmation button no longer dims for a moment every 15 seconds while
+  the background status check runs. A change confirmed during the check
+  starts as soon as it finishes.
+
+### Fixed
+
+- **Keep off…** appears only for the startup disk and disks mounted directly in
+  /Volumes, like the checkbox when you turn indexing off. Neither is offered for
+  a disk name with a tab or another control character, for which a rule was saved
+  that the drive monitor could never apply.
+- When a volume's status has to be read on its own, a report that names another
+  disk, or none, no longer counts as that volume's indexing state.
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
+- When **Keep indexing off after restart or reconnect** was checked but turning
+  indexing off failed or could not be confirmed, the drive was silently not
+  remembered. The app now says so and how to remember it later.
+- The window no longer re-renders every page on each 3-second CPU sample; only
+  the views that show a sample observe them, and the diagnostic report is built
+  when you copy it.
+- The footer no longer flashes a spinner and disables **Refresh** during the
+  background status check every 15 seconds. Progress shows for a refresh you
+  start, and a refresh requested while a background check runs reads the
+  system again once it finishes.
+- Disabled action buttons, such as **Remove…** while indexing is on, now look
+  disabled instead of keeping their full-strength label. The red confirmation
+  button is reserved for removing or rebuilding an index and for unloading or
+  disabling the Spotlight service; turning indexing or searches off on a disk
+  is reversible and no longer uses it.
+
+## [1.3.0] - 2026-12-04
+
+### Changed
+
 - The result banner steps aside after eight seconds once a change was verified,
   requested or cancelled; a failed or unconfirmed change stays until dismissed.
   Opening the action log from the sidebar also clears the banner.
@@ -29,11 +68,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Disabled action buttons, such as **Remove…** while indexing is on, now look
-  disabled instead of keeping their full-strength label. The red confirmation
-  button is reserved for removing or rebuilding an index and for unloading or
-  disabling the Spotlight service; turning indexing or searches off on a disk
-  is reversible and no longer uses it.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
@@ -102,8 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2] - 2026-12-01
 
-Released as the tag `v1.2`. The version in `Info.plist` was later bumped to
-1.2.0 without a tag; the next `scripts/release.sh X.Y.Z` lines the two up.
+Released as the tag `v1.2`.
 
 ### Added
 

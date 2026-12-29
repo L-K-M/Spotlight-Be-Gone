@@ -192,7 +192,8 @@ struct ActionRow: View {
                     Text(button)
                 }
             }
-            .accessibilityLabel(title)
+            // The visible label stays the spoken one, so Voice Control accepts what is on screen.
+            .accessibilityHint(detail)
         }.padding(.horizontal, 16).padding(.vertical, 13)
     }
 }
