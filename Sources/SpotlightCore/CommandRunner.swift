@@ -79,15 +79,29 @@ public enum CommandRunner {
             let env = ["SUDO_ASKPASS": helper.path, "SB_APP_PID": String(getpid()),
                        "SB_AUTH_REASON": "\(action) on \(volume.name)"]
             let result = await execute("/usr/bin/sudo", ["-A", "--"] + arguments, timeout: nil, extraEnvironment: env)
-            if result.status != 0 && result.output.contains("no password was provided") {
-                return CommandResult(status: -128, output: "Administrator authentication was not completed.")
-            }
-            return result
+            return sudoAuthentication(result)
         } catch is CancellationError {
             return CommandResult(status: -128, output: "Disk selection was cancelled.")
         } catch {
             return CommandResult(status: -1, output: error.localizedDescription)
         }
+    }
+
+    static let helperRefusal = "Spotlight Be Gone password helper:"
+
+    /// sudo reports a password helper that refused or failed exactly like a user who
+    /// typed nothing. The helper marks a refusal on stderr so the two are told apart:
+    /// one is a failure the user should act on, the other a cancellation.
+    static func sudoAuthentication(_ result: CommandResult) -> CommandResult {
+        guard result.status != 0 else { return result }
+        if let refusal = result.output.split(whereSeparator: \.isNewline).first(where: { $0.contains(helperRefusal) }) {
+            let reason = refusal.trimmingCharacters(in: .whitespaces)
+            return CommandResult(status: -1, output: reason + " Open the packaged Spotlight Be Gone app and try again.")
+        }
+        if result.output.contains("no password was provided") {
+            return CommandResult(status: -128, output: "Administrator authentication was not completed.")
+        }
+        return result
     }
 
     private static func execute(_ executable: String, _ arguments: [String], timeout: TimeInterval?,

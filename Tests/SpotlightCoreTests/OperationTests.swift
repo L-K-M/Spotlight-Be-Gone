@@ -35,6 +35,32 @@ final class OperationTests: XCTestCase {
         }
     }
 
+    func testRememberingADriveNeedsAVerifiedChangeAndReportsASkip() {
+        let stop = OperationRequest(.stopIndexing, volume: disk())
+        XCTAssertEqual(stop.rememberFollowUp(requested: true, outcome: .verified), .install)
+        XCTAssertEqual(stop.rememberFollowUp(requested: true, outcome: .cancelled), .none)
+        for outcome in [OperationOutcome.unconfirmed, .failed, .requested] {
+            guard case .skipped(let reason) = stop.rememberFollowUp(requested: true, outcome: outcome) else {
+                return XCTFail("A requested rule must not be dropped silently after \(outcome.rawValue).")
+            }
+            XCTAssertTrue(reason.hasPrefix("Not remembered:"), reason)
+            XCTAssertLessThanOrEqual(reason.count, 110, "The banner shows two lines at the minimum window width.")
+        }
+        for outcome in [OperationOutcome.verified, .unconfirmed, .failed, .cancelled, .requested] {
+            XCTAssertEqual(stop.rememberFollowUp(requested: false, outcome: outcome), .none)
+            XCTAssertEqual(OperationRequest(.startIndexing, volume: disk()).rememberFollowUp(requested: true, outcome: outcome), .none)
+            XCTAssertEqual(OperationRequest(.stopIndexing).rememberFollowUp(requested: true, outcome: outcome), .none)
+        }
+    }
+
+    func testDestructiveStyleIsReservedForErasingOrMacWideActions() {
+        let destructive: Set<OperationKind> = [.eraseIndex, .rebuildIndex, .unloadService, .disableService]
+        let reversible: Set<OperationKind> = [.stopIndexing, .startIndexing, .stopSearching, .loadService, .enableService]
+        XCTAssertEqual(destructive.union(reversible), Set(OperationKind.allCases), "Classify every action.")
+        for kind in destructive { XCTAssertTrue(kind.destructive, kind.rawValue) }
+        for kind in reversible { XCTAssertFalse(kind.destructive, kind.rawValue) }
+    }
+
     func testAdministratorPromptNamesTheActionAndTarget() {
         let startup = Volume(path: "/", name: "Macintosh HD", uuid: diskID, indexing: .enabled,
                              indexingDetail: "", store: .present)
@@ -79,6 +105,24 @@ final class OperationTests: XCTestCase {
         XCTAssertEqual(request.indexSize?.bytes, 8192)
         let cancel = CommandResult(status: -128, output: "Disk selection was cancelled.")
         XCTAssertEqual(request.outcome(for: cancel, snapshot: snapshot()), .cancelled)
+    }
+
+    func testARefusingPasswordHelperIsAFailureNotACancellation() {
+        let refused = CommandResult(status: 1, output: "/Volumes/X:\nSpotlight Be Gone password helper: this request did not come from the packaged app's sudo.\nsudo: no password was provided")
+        let mapped = CommandRunner.sudoAuthentication(refused)
+        XCTAssertEqual(mapped.status, -1)
+        XCTAssertTrue(mapped.output.contains("did not come from the packaged app's sudo. Open the packaged Spotlight Be Gone app"))
+        let request = OperationRequest(.stopIndexing, volume: disk())
+        XCTAssertEqual(request.outcome(for: mapped, snapshot: snapshot()), .failed)
+
+        let silent = CommandRunner.sudoAuthentication(CommandResult(status: 1, output: "sudo: no password was provided"))
+        XCTAssertEqual(silent.status, -128)
+        XCTAssertEqual(request.outcome(for: silent, snapshot: snapshot()), .cancelled)
+        for untouched in [CommandResult(status: 0, output: "/Volumes/Test:\n\tIndexing disabled."),
+                          CommandResult(status: 1, output: "mdutil: Error: something else")] {
+            XCTAssertEqual(CommandRunner.sudoAuthentication(untouched).status, untouched.status)
+            XCTAssertEqual(CommandRunner.sudoAuthentication(untouched).output, untouched.output)
+        }
     }
 
     func testInvalidTargetCannotProduceAnAuthorizedCommand() {

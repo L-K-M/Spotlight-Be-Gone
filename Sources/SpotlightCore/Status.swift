@@ -14,6 +14,8 @@ public enum IndexingState: String, Codable, Sendable {
     case enabled = "Enabled"
     case disabled = "Disabled"
     case searchDisabled = "Indexing & search off"
+    // mdutil answers this for every volume while the metadata service is unloaded.
+    case serverOff = "Service off"
     case unknown = "Unknown"
 }
 
@@ -48,18 +50,13 @@ public struct ServiceInfo: Sendable {
     public let override: String
     public let sip: String
     public let detail: String
-    public let workerCount: Int?
-    public let workerCPU: Double?
 
-    public init(runtime: String, pid: Int?, override: String, sip: String, detail: String,
-                workerCount: Int? = nil, workerCPU: Double? = nil) {
+    public init(runtime: String, pid: Int?, override: String, sip: String, detail: String) {
         self.runtime = runtime
         self.pid = pid
         self.override = override
         self.sip = sip
         self.detail = detail
-        self.workerCount = workerCount
-        self.workerCPU = workerCPU
     }
 }
 
@@ -112,7 +109,7 @@ public enum StatusProbe {
                         status = (.unknown, "The disk name spans multiple lines in the mdutil report.")
                     } else {
                         let single = await CommandRunner.read("/usr/bin/mdutil", ["-s", target])
-                        status = indexingStatus(code: single.status, output: single.output)
+                        status = singleIndexingStatus(single, target: target)
                     }
                     return await Volume(path: path, name: name, uuid: uuid, indexing: status.state,
                                         indexingDetail: status.detail, store: store)
@@ -161,6 +158,22 @@ public enum StatusProbe {
         return statuses
     }
 
+    // The report must name the selected volume, or another disk's policy could be taken
+    // for it. Only the server-wide "Spotlight server is disabled." may lack a path.
+    static func singleIndexingStatus(_ result: CommandResult, target: String) -> IndexPolicy {
+        if result.output.split(whereSeparator: \.isNewline).count == 2,
+           let observed = bulkIndexingStatuses(result, mountPaths: [target])[target] {
+            return observed
+        }
+        let parsed = indexingStatus(code: result.status, output: result.output)
+        let namesAVolume = result.output.split(whereSeparator: \.isNewline).contains { $0.hasPrefix("/") }
+        if parsed.state == .serverOff && !namesAVolume { return parsed }
+
+        let detail = parsed.state == .unknown ? parsed.detail
+            : "mdutil did not report a recognizable indexing policy for the selected volume."
+        return (.unknown, detail)
+    }
+
     static func indexingStatus(code: Int32, output: String) -> (state: IndexingState, detail: String) {
         let lines = cleanedLines(output).filter { !$0.hasSuffix(":") }
         let detail = lines.joined(separator: "\n")
@@ -171,6 +184,7 @@ public enum StatusProbe {
         case "indexing enabled.", "indexing and searching enabled.": return (.enabled, detail)
         case "indexing disabled.": return (.disabled, detail)
         case "indexing and searching disabled.": return (.searchDisabled, detail)
+        case "spotlight server is disabled.": return (.serverOff, detail)
         default: return (.unknown, detail)
         }
     }
@@ -234,14 +248,13 @@ public enum StatusProbe {
         async let service = CommandRunner.read("/bin/launchctl", ["print", "system/\(serviceLabel)"])
         async let overrides = CommandRunner.read("/bin/launchctl", ["print-disabled", "system"])
         async let protection = CommandRunner.read("/usr/bin/csrutil", ["status"])
-        async let processes = try? CPUSample.read()
-        let (job, list, sipResult, ps) = await (service, overrides, protection, processes)
+        let (job, list, sipResult) = await (service, overrides, protection)
         let runtime = serviceRuntime(code: job.status, output: job.output)
         let policy = serviceOverride(code: list.status, output: list.output)
         let sip = sipState(code: sipResult.status, output: sipResult.output)
         let detail = [runtime.detail, policy.detail, cleanedLines(sipResult.output).first ?? "csrutil returned no status."]
         return ServiceInfo(runtime: runtime.state, pid: runtime.pid, override: policy.state, sip: sip,
-                           detail: detail.joined(separator: "\n"), workerCount: ps?.indexerCount, workerCPU: ps?.indexerCPU)
+                           detail: detail.joined(separator: "\n"))
     }
 
     static func serviceRuntime(code: Int32, output: String) -> (state: String, pid: Int?, detail: String) {

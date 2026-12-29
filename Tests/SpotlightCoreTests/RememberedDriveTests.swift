@@ -20,6 +20,7 @@ final class RememberedDriveTests: XCTestCase {
 
     func testInstallKeepsSelectedNamesAndPathsOutOfShellSource() throws {
         let path = "/Volumes/Print $disk ' \" ; $(printf example) [3]"
+        XCTAssertTrue(IndexingRules.canRemember(drive(path, id.uuidString)))
         let name = "Archive <&> ' $(printf example)"
         let args = try IndexingRules.installArguments(for: drive(path, id.uuidString, name: name))
         XCTAssertEqual(args.count, 8)
@@ -34,6 +35,7 @@ final class RememberedDriveTests: XCTestCase {
         let label = try XCTUnwrap(plist["Label"] as? String)
         XCTAssertEqual(label, IndexingRules.label(for: id))
         XCTAssertTrue(label.hasSuffix(id.uuidString.lowercased()))
+        XCTAssertEqual(plist["AssociatedBundleIdentifiers"] as? [String], ["ch.lkmc.SpotlightBeGone"])
         XCTAssertEqual(plist["StartOnMount"] as? Bool, true)
         XCTAssertEqual(plist["RunAtLoad"] as? Bool, true)
         XCTAssertGreaterThan(try XCTUnwrap(plist["StartInterval"] as? Int), 0)
@@ -45,7 +47,9 @@ final class RememberedDriveTests: XCTestCase {
     }
 
     func testStartupDiskMapsToItsDataMountAndRemovalNeedsOnlyTheIdentifier() throws {
-        let installation = try IndexingRules.installArguments(for: drive("/", id.uuidString))
+        let startup = drive("/", id.uuidString)
+        XCTAssertTrue(IndexingRules.canRemember(startup))
+        let installation = try IndexingRules.installArguments(for: startup)
         XCTAssertEqual(installation.dropFirst(6).first, spotlightMount(for: "/"))
         let removal = IndexingRules.removeArguments(for: id)
         XCTAssertEqual(removal.count, 6)
@@ -54,10 +58,32 @@ final class RememberedDriveTests: XCTestCase {
         XCTAssertEqual(removal.dropFirst(2).first, installation.dropFirst(2).first)
     }
 
+    func testKeepOffIsOfferedOnlyWhereTheRuleCanBeInstalled() {
+        for (path, expected) in [("/", true), ("/Volumes/Archive", true), ("/Volumes/Archive/Nested", false),
+                                 ("/private/tmp", false), ("/System/Volumes/Data", false)] {
+            let volume = drive(path, id.uuidString, name: "Archive")
+            XCTAssertEqual(IndexingRules.canRemember(volume), expected, path)
+            XCTAssertEqual((try? IndexingRules.installArguments(for: volume)) != nil, expected, path)
+        }
+        XCTAssertFalse(IndexingRules.canRemember(drive("/Volumes/Archive", nil)))
+    }
+
     func testUnknownAndMalformedIdentifiersCannotInstallARule() {
         let path = "/Volumes/Archive"
         for invalid in [nil, "", "invalid", id.uuidString + "; echo example"] as [String?] {
-            XCTAssertThrowsError(try IndexingRules.installArguments(for: drive(path, invalid)))
+            let volume = drive(path, invalid)
+            XCTAssertFalse(IndexingRules.canRemember(volume))
+            XCTAssertThrowsError(try IndexingRules.installArguments(for: volume))
+        }
+    }
+
+    func testInstallRejectsMountPathsTheMonitorCannotUse() {
+        let paths = ["/Other/Archive", "/Volumes", "/Volumes/.", "/Volumes/..",
+                     "/Volumes/Archive/Nested", "/Volumes/Line\nbreak", "/Volumes/Tab\tname"]
+        for path in paths {
+            let volume = drive(path, id.uuidString)
+            XCTAssertFalse(IndexingRules.canRemember(volume), path)
+            XCTAssertThrowsError(try IndexingRules.installArguments(for: volume), path)
         }
     }
 
