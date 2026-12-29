@@ -54,8 +54,19 @@ private final class InputDelegate: NSObject, NSTextFieldDelegate {
     }
 }
 
+private enum Outcome {
+    case accepted, cancelled, refused(String)
+}
+
+/// sudo reads stdout as the password, so a refusal goes to stderr, where the app
+/// can tell it from a user who chose not to type one.
+private func refuse(_ reason: String) -> Never {
+    FileHandle.standardError.write(Data(("Spotlight Be Gone password helper: " + reason + "\n").utf8))
+    exit(EXIT_FAILURE)
+}
+
 @MainActor
-private func ask(reason: String, prompt: String) -> Bool {
+private func ask(reason: String, prompt: String) -> Outcome {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.disableRelaunchOnLogin()
@@ -109,20 +120,26 @@ private func ask(reason: String, prompt: String) -> Bool {
     RunLoop.main.add(requesterMonitor, forMode: .modalPanel)
     defer { requesterMonitor.invalidate() }
     let choice = withExtendedLifetime(delegate) { dialog.runModal() }
-    guard choice == .alertFirstButtonReturn else { return false }
+    guard choice == .alertFirstButtonReturn else { return .cancelled }
     input.validateEditing()
-    guard trustedSudoRequest(), let response = input.objectValue as? NSString else { return false }
-    return sendResponse(response)
+    guard trustedSudoRequest() else { return .refused("the requesting app changed during the prompt") }
+    guard let response = input.objectValue as? NSString else { return .refused("the password could not be read") }
+    return sendResponse(response) ? .accepted : .refused("the response could not be delivered")
 }
 
 guard trustedSudoRequest(), isConsoleUser(), CommandLine.arguments.count == 2,
-      let rawReason = ProcessInfo.processInfo.environment["SB_AUTH_REASON"] else { exit(EXIT_FAILURE) }
+      let rawReason = ProcessInfo.processInfo.environment["SB_AUTH_REASON"] else {
+    refuse("this request did not come from the packaged app's sudo")
+}
 let reason = displayLine(rawReason, maximumLength: 300)
 let prompt = displayLine(CommandLine.arguments[1], maximumLength: 300)
-guard !reason.isEmpty else { exit(EXIT_FAILURE) }
+guard !reason.isEmpty else { refuse("no action was named") }
 // If sudo exits during the prompt, ensure a failed write still releases the field and wipes its buffer.
 signal(SIGPIPE, SIG_IGN)
-let accepted = MainActor.assumeIsolated {
+switch MainActor.assumeIsolated({
     autoreleasepool { ask(reason: reason, prompt: prompt.isEmpty ? "sudo authentication" : prompt) }
+}) {
+case .accepted: exit(EXIT_SUCCESS)
+case .cancelled: exit(EXIT_FAILURE)
+case .refused(let reason): refuse(reason)
 }
-exit(accepted ? EXIT_SUCCESS : EXIT_FAILURE)

@@ -55,6 +55,16 @@ final class RememberedDriveTests: XCTestCase {
         XCTAssertEqual(removal.dropFirst(2).first, installation.dropFirst(2).first)
     }
 
+    func testKeepOffIsOfferedOnlyWhereTheRuleCanBeInstalled() {
+        for (path, expected) in [("/", true), ("/Volumes/Archive", true), ("/Volumes/Archive/Nested", false),
+                                 ("/private/tmp", false), ("/System/Volumes/Data", false)] {
+            let volume = drive(path, id.uuidString, name: "Archive")
+            XCTAssertEqual(IndexingRules.canRemember(volume), expected, path)
+            XCTAssertEqual((try? IndexingRules.installArguments(for: volume)) != nil, expected, path)
+        }
+        XCTAssertFalse(IndexingRules.canRemember(drive("/Volumes/Archive", nil)))
+    }
+
     func testUnknownAndMalformedIdentifiersCannotInstallARule() {
         let path = "/Volumes/Archive"
         for invalid in [nil, "", "invalid", id.uuidString + "; echo example"] as [String?] {
@@ -123,6 +133,45 @@ final class RememberedDriveTests: XCTestCase {
         XCTAssertEqual(try manager.contentsOfDirectory(atPath: jobs.path), [])
         XCTAssertFalse(manager.fileExists(atPath: loaded.path))
         try await check(remove)
+    }
+
+    func testListingKeepsHealthyRulesNextToBrokenOnes() async throws {
+        let manager = FileManager.default
+        let jobs = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: jobs, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: jobs) }
+
+        let other = UUID()
+        let installed = try Self.installedPlist(in: IndexingRules.installArguments(for: drive("/Volumes/A", id.uuidString, name: "A drive")))
+        func write(_ plist: [String: Any], _ id: UUID) throws {
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+            try data.write(to: jobs.appendingPathComponent(IndexingRules.label(for: id) + ".plist"))
+        }
+        try write(installed, id)
+        var legacy = installed
+        legacy["Label"] = IndexingRules.label(for: other)
+        legacy["ProgramArguments"] = ["/bin/sh", "-c", IndexingRuleProbe.script, "SpotlightBeGone", other.uuidString.lowercased()]
+        try write(legacy, other)
+        let corrupt = UUID()
+        try Data("not a plist".utf8).write(to: jobs.appendingPathComponent(IndexingRules.label(for: corrupt) + ".plist"))
+        let renamed = UUID()
+        var mismatch = installed
+        mismatch["Label"] = "com.example.other"
+        mismatch["Comment"] = "Renamed rule"
+        try write(mismatch, renamed)
+        try Data().write(to: jobs.appendingPathComponent(IndexingRules.prefix + "not-a-uuid.plist"))
+        try Data().write(to: jobs.appendingPathComponent("com.apple.metadata.mds.plist"))
+
+        let rules = try await IndexingRules.read(from: jobs)
+        XCTAssertEqual(rules.map(\.name), ["A drive", "A drive", "Renamed rule", "Unreadable rule"])
+        let healthy = rules.filter { $0.issue == nil }
+        XCTAssertEqual(Set(healthy.map(\.id)), [id, other])
+        XCTAssertEqual(rules.first { $0.id == id }?.usesDriveMonitor, true)
+        XCTAssertEqual(rules.first { $0.id == other }?.usesDriveMonitor, false)
+        XCTAssertEqual(rules.first { $0.id == corrupt }?.name, "Unreadable rule")
+        XCTAssertTrue(rules.first { $0.id == corrupt }?.issue?.contains("unreadable") == true)
+        XCTAssertEqual(rules.first { $0.id == renamed }?.name, "Renamed rule")
+        XCTAssertEqual(rules.first { $0.id == renamed }?.issue, "The saved rule for \(renamed.uuidString) has an unexpected format.")
     }
 
     private static func runIsolatedEdit(_ arguments: [String], in root: URL) async throws -> CommandResult {
