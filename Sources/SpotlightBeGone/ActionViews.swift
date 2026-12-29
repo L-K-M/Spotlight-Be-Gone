@@ -88,7 +88,8 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
-    let report: String
+    /// Built when the user copies it, so it holds the latest status and sample.
+    let report: () -> String
     @State private var copied = false
 
     // Entries survive relaunches, so an older one needs its day as well as its time.
@@ -105,7 +106,7 @@ struct LogView: View {
             HStack(spacing: 10) {
                 Button {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(report, forType: .string)
+                    NSPasteboard.general.setString(report(), forType: .string)
                     copied = true
                 } label: {
                     Label("Copy diagnostic report", systemImage: "doc.on.doc")

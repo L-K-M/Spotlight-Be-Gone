@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When **Keep indexing off after restart or reconnect** was checked but turning
   indexing off failed or could not be confirmed, the drive was silently not
   remembered. The app now says so and how to remember it later.
+- The window no longer re-renders every page on each 3-second CPU sample; only
+  the views that show a sample observe them, and the diagnostic report is built
+  when you copy it.
+- The footer no longer flashes a spinner and disables **Refresh** during the
+  background status check every 15 seconds. Progress shows for a refresh you
+  start, and a refresh requested while a background check runs reads the
+  system again once it finishes.
 
 ## [1.3.0] - 2026-12-04
 

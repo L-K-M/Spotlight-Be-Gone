@@ -1,3 +1,4 @@
+import Combine
 import SpotlightCore
 import XCTest
 @testable import SpotlightBeGone
@@ -54,5 +55,28 @@ final class AppModelTests: XCTestCase {
         await refresh.value
         XCTAssertNil(model.running)
         XCTAssertEqual(model.entries.count, 1)
+    }
+
+    func testABackgroundCheckStaysQuietAndAUserRefreshDuringItReadsAgain() async {
+        let model = AppModel(logURL: log)
+        var reads = 0
+        let counter = model.$snapshot.sink { if $0 != nil { reads += 1 } }
+        defer { counter.cancel() }
+
+        let background = Task { await model.refresh() }
+        for _ in 0..<1000 where !model.refreshing { await Task.yield() }
+        XCTAssertTrue(model.refreshing, "The background check should be running.")
+        XCTAssertFalse(model.showsRefreshProgress, "A background check must not flash the footer.")
+
+        // Let the first read start. A request made before that needs no second read.
+        for _ in 0..<10 { await Task.yield() }
+        XCTAssertEqual(reads, 0, "The first read should still be running.")
+        await model.refresh(.user)
+        XCTAssertTrue(model.showsRefreshProgress, "The user asked, so progress shows until the second read ends.")
+
+        await background.value
+        XCTAssertEqual(reads, 2, "The first read may predate the request, so the status is read once more.")
+        XCTAssertFalse(model.refreshing)
+        XCTAssertFalse(model.showsRefreshProgress)
     }
 }
