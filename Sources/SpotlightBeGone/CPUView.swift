@@ -220,15 +220,20 @@ private struct ShareBar: View {
 
 @MainActor
 final class CPUMonitor: ObservableObject {
-    private static let visibleInterval: TimeInterval = 3
-    private static let backgroundInterval: TimeInterval = 10
     /// The menu bar item shows this much; the CPU page shows the last minute of it.
     static let window: TimeInterval = 600
 
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
     private var recent = CPUHistory(window: CPUMonitor.window)
-    private var lastSample: ContinuousClock.Instant?
+    private var schedule: SamplingSchedule
+    private let read: @Sendable () async throws -> [ProcessCPUTime]
+
+    init(schedule: SamplingSchedule = SamplingSchedule(),
+         read: @escaping @Sendable () async throws -> [ProcessCPUTime] = { try await ProcessCPUReader.read() }) {
+        self.schedule = schedule
+        self.read = read
+    }
 
     private static var windowVisible: Bool {
         !NSApp.isHidden && NSApp.windows.contains { window in
@@ -241,24 +246,20 @@ final class CPUMonitor: ObservableObject {
     func run(samplingInBackground: @escaping @MainActor () -> Bool) async {
         let clock = ContinuousClock()
         while !Task.isCancelled {
-            let nextTick = clock.now.advanced(by: .seconds(Self.visibleInterval))
+            let now = clock.now
             let visible = Self.windowVisible
-            let backgroundDue = lastSample.map { clock.now - $0 >= .seconds(Self.backgroundInterval) } ?? true
-            if visible || (backgroundDue && samplingInBackground()) {
-                await recordSample(visible: visible)
+            if schedule.start(at: now, visible: visible, inBackground: samplingInBackground()) {
+                await recordSample(cadence: schedule.interval(visible: visible))
             }
-            do { try await clock.sleep(until: nextTick) } catch { return }
+            do { try await clock.sleep(until: schedule.nextCheck(after: now)) } catch { return }
         }
     }
 
-    private func recordSample(visible: Bool) async {
-        let cadence = visible ? Self.visibleInterval : Self.backgroundInterval
+    private func recordSample(cadence: TimeInterval) async {
         do {
-            let processes = try await ProcessCPUReader.read()
+            let processes = try await read()
             guard !Task.isCancelled else { return }
-            let moment = CPUHistory.Moment()
-            lastSample = moment.instant
-            recent.record(processes, at: moment, cadence: cadence)
+            recent.record(processes, at: CPUHistory.Moment(), cadence: cadence)
             history = recent.samples
             error = nil
         } catch {

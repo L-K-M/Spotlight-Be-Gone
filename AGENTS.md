@@ -47,6 +47,8 @@ user-facing description of each action; keep it in step as behavior changes.
     only unprivileged source for the system daemons' CPU time.
   - `CPUHistory.swift`: the recent samples, and when a process table is too old
     to measure the next one against.
+  - `SamplingSchedule.swift`: when the CPU is measured, with the window visible
+    or in the background.
 - `Sources/SpotlightDriveMonitor`: runs the fixed rule for one UUID. Its
   foreground mode requests removable-drive access for the console user.
 - `Sources/SpotlightAuthorization`: the askpass helper `sudo` runs. It checks
