@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at "last" instead of "now".
 - Correcting the Mac's clock no longer distorts a CPU reading.
 - The badge's **All clear** stamp is readable in dark mode.
+- With only the menu bar item shown, Spotlight is measured every ten seconds, as
+  Settings says. It was every twelve, and every three after a failed measurement.
 
 ### Added
 
