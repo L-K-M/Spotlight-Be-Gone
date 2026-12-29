@@ -107,6 +107,8 @@ struct ContentView: View {
     let cpu: CPUMonitor
     @State private var page: Page = Page.restore()
     @State private var pending: PendingChange?
+    // Index sizes outlive a volume page. Only VolumeView observes them.
+    @State private var sizes = IndexSizeCache()
     // A restored volume page falls back to the overview once the first snapshot shows
     // the disk is not connected; a disk that disappears later keeps its own page.
     @State private var restoredPage = Page.restore()
@@ -139,7 +141,7 @@ struct ContentView: View {
                             } else { loading }
                         case .volume(let path):
                             if let volume = model.snapshot?.volumes.first(where: { $0.path == path }) {
-                                VolumeView(volume: volume, rule: rule(for: volume),
+                                VolumeView(volume: volume, rule: rule(for: volume), sizes: sizes,
                                            remember: { pending = .remember(volume) },
                                            manageRules: { page = .remembered }, openService: { page = .service }) { kind, size in
                                     pending = .operation(OperationRequest(kind, volume: volume, indexSize: size))
@@ -210,7 +212,7 @@ struct ContentView: View {
                     pending = nil
                 } apply: { remember in
                     pending = nil
-                    Task { await model.apply(request, remember: remember) }
+                    Task { await apply(request, remember: remember) }
                 }
             case .remember(let volume):
                 RuleConfirmation(name: volume.name, uuid: volume.uuid, forgetting: false, busy: busy) {
@@ -236,6 +238,13 @@ struct ContentView: View {
                 try? await Task.sleep(for: .seconds(15))
             } while !Task.isCancelled && phase == .active
         }
+    }
+
+    private func apply(_ request: OperationRequest, remember: Bool) async {
+        await model.apply(request, remember: remember)
+        guard let volume = request.volume, let entry = model.entries.first, entry.request.id == request.id,
+              IndexSizeCache.changeOutdatesReadings(request.kind, outcome: entry.outcome) else { return }
+        sizes.discardReadings(for: volume)
     }
 
     private static let settledOutcomes: Set<OperationOutcome> = [.verified, .requested, .cancelled]

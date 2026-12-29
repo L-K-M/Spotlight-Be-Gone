@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The size of a disk's Spotlight index is measured only when you choose
+  **Measure**, so opening a volume page no longer scans the disk. A disk without
+  an index directory shows 0 bytes without a scan.
 - The result banner names the disk or service it is about. In the action log and
   under **Remembered drives** only the status symbol is coloured, so the text
   stays readable, and a rule that has not run yet shows a clock.
@@ -49,6 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   button is reserved for removing or rebuilding an index and for unloading or
   disabling the Spotlight service; turning indexing or searches off on a disk
   is reversible and no longer uses it.
+- An index size measured as administrator was lost as soon as you opened
+  another page, and returning to the disk showed "Access required" again.
+  Measurements are now kept for the session.
 
 ### Added
 
