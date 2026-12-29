@@ -47,6 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabling the Spotlight service; turning indexing or searches off on a disk
   is reversible and no longer uses it.
 
+### Added
+
+- Volume rows in the sidebar mark their indexing state with a filled dot (on),
+  a ring (off) or a question mark (unknown), so the list scans at a glance. A
+  row's tooltip shows a long volume name in full and a fixed page's shortcut.
+
 ## [1.3.0] - 2026-12-04
 
 ### Changed
