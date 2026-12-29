@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The confirmation button no longer dims for a moment every 15 seconds while
   the background status check runs. A change confirmed during the check
   starts as soon as it finishes.
+- The macOS administrator dialog for service and startup-disk changes says
+  what it authorizes, such as "Spotlight Be Gone wants to turn off Spotlight
+  indexing on “Macintosh HD”.", instead of "wants to change a system setting".
 
 ### Fixed
 
