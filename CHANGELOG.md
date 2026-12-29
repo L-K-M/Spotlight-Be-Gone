@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Closing the window with the menu bar item shown no longer clears the CPU
+  history.
 - **Keep off…** appears only for the startup disk and disks mounted directly in
   /Volumes, like the checkbox when you turn indexing off. Neither is offered for
   a disk name with a tab or another control character, for which a rule was saved
@@ -64,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The menu bar item's menu charts the Spotlight Indexer's CPU over the last ten
+  minutes. Dragging the item out of the menu bar turns the setting off and brings
+  the window back, so the app does not keep running unseen.
 - The CPU page's badge says **Be gone**, with the bug belly up, once indexing is
   off on every visible disk and the indexer is quiet.
 - **Copy log** on the action log page puts every entry with its command, exit

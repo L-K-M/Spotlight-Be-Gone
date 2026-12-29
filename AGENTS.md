@@ -53,7 +53,9 @@ user-facing description of each action; keep it in step as behavior changes.
   that it runs as the console user, shows the password or smart-card prompt,
   and answers `sudo` over its private pipe.
 - `Sources/SpotlightBeGone`: the SwiftUI app (sidebar, volume, service, CPU
-  and action views, the pest-control badge, the opt-in menu bar item;
+  and action views, the pest-control badge; `MenuBarItem` is the opt-in menu
+  bar item, built with AppKit because SwiftUI's `MenuBarExtra` shrinks a chart
+  in a menu to icon size;
   `AppModel` serializes refreshes and actions; `AppDelegate` owns the CPU
   monitor and runs it for the lifetime of the app).
 - `Resources/Info.plist`: bundle metadata and the single version source.

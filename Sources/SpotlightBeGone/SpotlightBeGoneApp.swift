@@ -4,7 +4,6 @@ import SwiftUI
 @main
 struct SpotlightBeGoneApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-    @AppStorage(MenuBarExtraSetting.key) private var menuBarExtra = MenuBarExtraSetting.defaultValue
 
     var body: some Scene {
         Window("Spotlight Be Gone", id: "main") {
@@ -20,30 +19,17 @@ struct SpotlightBeGoneApp: App {
             }
         }
 
-        MenuBarExtra(isInserted: $menuBarExtra) {
-            MenuBarContent(cpu: delegate.cpu)
-        } label: {
-            MenuBarLabel(cpu: delegate.cpu)
-        }
-        .menuBarExtraStyle(.menu)
-
         Settings { SettingsView() }
     }
-}
-
-/// Off by default: turning it on keeps the app running after its window closes.
-enum MenuBarExtraSetting {
-    static let key = "menuBarExtra"
-    static let defaultValue = false
-
-    static var isEnabled: Bool { UserDefaults.standard.bool(forKey: key) }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let cpu = CPUMonitor()
+    private lazy var menuBarItem = MenuBarItem(cpu: cpu)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        menuBarItem.followSetting()
         Task { await cpu.run(samplingInBackground: { MenuBarExtraSetting.isEnabled }) }
     }
 

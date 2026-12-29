@@ -35,7 +35,7 @@ If a sample fails, the page keeps the last good figures, dimmed, with the error 
 
 ## Menu bar
 
-Choose **Settings › Show Spotlight CPU in the menu bar** (⌘,) to add a menu bar item with the current Spotlight Indexer CPU. Its menu shows the indexer and tracked totals, opens the app, and quits it. While the item is shown, Spotlight Be Gone keeps running after its window is closed and measures Spotlight every ten seconds in the background, so the chart picks up where it left off when the window returns. Disk and service changes stay in the app with their confirmations. The item is off by default, and closing the window quits the app as before.
+Choose **Settings › Show Spotlight CPU in the menu bar** (⌘,) to add a menu bar item with the current Spotlight Indexer CPU. Its menu charts the last ten minutes above the number of workers and the tracked total, opens the app or its settings, and quits it. While the item is shown, Spotlight Be Gone keeps running after its window is closed and measures Spotlight every ten seconds in the background, so the chart picks up where it left off when the window returns. Disk and service changes stay in the app with their confirmations. The item is off by default, and closing the window quits the app as before. Dragging the item out of the menu bar with ⌘ held turns it off and brings the window back.
 
 ## Volume controls
 
