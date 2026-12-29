@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The confirmation button no longer dims for a moment every 15 seconds while
   the background status check runs. A change confirmed during the check
   starts as soon as it finishes.
+
+### Fixed
+
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
+
+## [1.3.0] - 2026-12-04
+
+### Changed
+
 - The result banner steps aside after eight seconds once a change was verified,
   requested or cancelled; a failed or unconfirmed change stays until dismissed.
   Opening the action log from the sidebar also clears the banner.
@@ -100,8 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2] - 2026-12-01
 
-Released as the tag `v1.2`. The version in `Info.plist` was later bumped to
-1.2.0 without a tag; the next `scripts/release.sh X.Y.Z` lines the two up.
+Released as the tag `v1.2`.
 
 ### Added
 
