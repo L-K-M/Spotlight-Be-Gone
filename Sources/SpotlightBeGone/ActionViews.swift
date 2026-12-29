@@ -92,6 +92,12 @@ struct LogView: View {
     let report: () -> String
     @State private var copied = false
 
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = true
+    }
+
     // Entries survive relaunches, so an older one needs its day as well as its time.
     private static func timestamp(_ date: Date) -> String {
         Calendar.current.isDateInToday(date)
@@ -104,14 +110,16 @@ struct LogView: View {
             PageHeader(symbol: "clock.arrow.circlepath", title: "Action log",
                        subtitle: "The last \(ActivityLogStore.limit) changes on this Mac, newest first.")
             HStack(spacing: 10) {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(report(), forType: .string)
-                    copied = true
-                } label: {
+                Button { copy(report()) } label: {
                     Label("Copy diagnostic report", systemImage: "doc.on.doc")
                 }
                 .help("Copy the current status as text for a bug report. Volume identifiers are not included.")
+                if !entries.isEmpty {
+                    Button { copy(ActivityEntry.text(for: entries)) } label: {
+                        Label("Copy log", systemImage: "list.bullet.clipboard")
+                    }
+                    .help("Copy every entry below with its command and result as text.")
+                }
                 if copied { Text("Copied").foregroundStyle(.secondary) }
             }
             .task(id: copied) {

@@ -38,6 +38,22 @@ struct ActivityEntry: Identifiable, Codable {
         case .cancelled: return "The authorization prompt was cancelled."
         }
     }
+
+    /// The entries as plain text for the clipboard, in the order given.
+    static func text(for entries: [ActivityEntry]) -> String {
+        entries.map { entry in
+            var lines = ["\(entry.date.formatted(date: .abbreviated, time: .standard)) · \(entry.request.kind.rawValue)"
+                         + " · \(entry.request.targetName) · \(entry.outcome.rawValue)",
+                         "  Command: \(entry.request.preview)",
+                         "  Exit status: \(entry.result.status)",
+                         "  \(entry.explanation)"]
+            // A failure's explanation is often the output itself.
+            if !entry.result.output.isEmpty, entry.result.output != entry.explanation {
+                lines.append("  Output: \(entry.result.output)")
+            }
+            return lines.joined(separator: "\n")
+        }.joined(separator: "\n\n") + "\n"
+    }
 }
 
 @MainActor

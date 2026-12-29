@@ -29,4 +29,21 @@ final class ActivityEntryTests: XCTestCase {
                        "A restored entry must show when its change ran, not when the log was loaded.")
         XCTAssertEqual(restored.first?.outcome, .failed)
     }
+
+    func testCopiedLogHoldsEachCommandAndResultOnce() {
+        let disk = Volume(path: "/Volumes/Archive", name: "Archive", uuid: "F58D5A71-D4E7-483E-B850-373F8F752411",
+                          indexing: .enabled, indexingDetail: "", store: .present)
+        let stopped = ActivityEntry(request: OperationRequest(.stopIndexing, volume: disk), outcome: .verified,
+                                    result: CommandResult(status: 0, output: "Indexing disabled."))
+        let failed = ActivityEntry(request: OperationRequest(.loadService), outcome: .failed,
+                                   result: CommandResult(status: 5, output: "Bootstrap failed"))
+
+        let blocks = ActivityEntry.text(for: [stopped, failed]).components(separatedBy: "\n\n")
+        XCTAssertEqual(blocks.count, 2)
+        XCTAssertTrue(blocks[0].contains("Turn off indexing · Archive · \(OperationOutcome.verified.rawValue)"), blocks[0])
+        XCTAssertTrue(blocks[0].contains("  Command: \(stopped.request.preview)\n  Exit status: 0\n"), blocks[0])
+        XCTAssertTrue(blocks[0].contains("  Output: Indexing disabled."), blocks[0])
+        XCTAssertTrue(blocks[1].contains("  Exit status: 5\n"), blocks[1])
+        XCTAssertEqual(blocks[1].components(separatedBy: "Bootstrap failed").count, 2, "The output is not repeated.")
+    }
 }

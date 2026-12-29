@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Copy log** on the action log page puts every entry with its command, exit
+  status and result on the clipboard as text.
+- **Volume details** links to the Spotlight page in System Settings.
 - Volume rows in the sidebar mark their indexing state with a filled dot (on),
   a ring (off) or a question mark (unknown), so the list scans at a glance. A
   row's tooltip shows a long volume name in full and a fixed page's shortcut.

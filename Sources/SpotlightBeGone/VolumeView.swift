@@ -57,6 +57,9 @@ struct VolumeView: View {
                     }
                     if volume.store == .unknown { Text("The directory could not be checked with current permissions.") }
                     if let uuid = volume.uuid { Text("Volume ID   \(uuid)") }
+                    if let settings = URL(string: "x-apple.systempreferences:com.apple.Spotlight-Settings.extension") {
+                        Link("Open Spotlight settings…", destination: settings).font(.caption)
+                    }
                 }.font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
             }
