@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The confirmation button no longer dims for a moment every 15 seconds while
+  the background status check runs. A change confirmed during the check
+  starts as soon as it finishes.
+
 ### Fixed
 
 - Entries restored from the saved action log showed the time the app was
