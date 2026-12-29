@@ -53,6 +53,7 @@ Merged on 2026-12-29, when all open pull requests were reviewed together and mer
 - **#60 (replaces #19):** the menu bar item's menu charts the last ten minutes. It is an AppKit item (`MenuBarItem`).
 - **#21:** a row of the process breakdown lists its processes.
 - **#20:** turns indexing off on several disks in one run.
+- **#63:** the automated PR review runs again. An Actions policy allows `pull_request_target` for `.github/workflows/zai-code-review.yml` only, and the initial review model streams its answer, so the proxy's 90-second limit no longer cuts it off.
 
 ## Facts established on this Mac (2026-12-03, macOS 27.0.1)
 
@@ -148,4 +149,3 @@ Merged on 2026-12-29, when all open pull requests were reviewed together and mer
 - **Give CI room to run.** On 2026-12-03 the `macos-26` runner queue held the test-and-build job for hours while about thirty pull requests from five agents waited; most merges that day rest on local `swift build` and `swift test` instead. Consider a self-hosted macOS runner for CI (the review workflow already has `ZAI_REVIEW_RUNNER`), a lighter per-PR job (tests and a single-architecture build) with the universal build on `main`, and a required status so a stalled queue is visible as blocked rather than silently bypassed.
 - **Developer ID signing and notarization.** The README tells users to bypass Gatekeeper. Notarizing releases (a Developer ID certificate in CI secrets, `notarytool`, stapling) removes that step. Needs the owner's Apple developer account.
 - **Keep a render harness.** Add a debug-only launch mode (or fixture-driven previews) that renders each page and key sheets offscreen with fixture snapshots, so UI changes can attach light and dark screenshots without driving the desktop. A fixture snapshot also makes states reachable that a development Mac must not enter, such as every disk off or the service unloaded.
-- **Restore the automated PR review.** `pull_request_target` workflows end in `startup_failure`. GitHub blocks that event by default in public repositories since 2026-12-02. An admin can allow it with an Actions policy limited to `.github/workflows/zai-code-review.yml`.
