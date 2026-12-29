@@ -8,19 +8,33 @@ struct CPUView: View {
     let snapshot: Snapshot?
     let selectVolume: (Volume) -> Void
 
-    private var latest: CPUSample? { monitor.error == nil ? monitor.history.last : nil }
+    private var latest: CPUSample? { monitor.history.last }
+    // After a failed reading the last good one stays, marked as old.
+    private var stale: Bool { monitor.error != nil }
+    private var pestLevel: PestLevel? {
+        guard !stale, let latest else { return nil }
+        return PestLevel(indexerCPU: latest.indexerCPU, volumes: snapshot?.volumes)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             PageHeader(symbol: "waveform.path.ecg", title: "CPU activity",
-                       subtitle: "Track the Spotlight workers that App Tamer groups under “Spotlight Indexer”.",
-                       showsMascot: true, pestLevel: latest?.pestLevel)
+                       subtitle: "See how much CPU Spotlight’s indexing workers and related processes are using.",
+                       showsMascot: true, pestLevel: pestLevel)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     MetricCard(title: "Spotlight Indexer", value: percentage(latest?.indexerCPU),
-                               symbol: "ladybug", tint: .leaf)
+                               symbol: "ladybug", tint: .leaf, stale: stale)
                     MetricCard(title: "Tracked Spotlight total", value: percentage(latest?.total),
-                               symbol: "cpu", tint: .ochre)
+                               symbol: "cpu", tint: .ochre, stale: stale)
+                }
+                if let error = monitor.error, let latest {
+                    Label {
+                        Text("\(error) The figures are from the last sample, taken at \(time(of: latest)).")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    .font(.callout)
                 }
                 volumeChips
                 Text("Recent CPU use refreshes every 3 seconds while the window is visible. 100% equals one CPU core.")
@@ -30,7 +44,7 @@ struct CPUView: View {
                 historyChart.padding(14)
             }
             ActionGroup(title: "Process breakdown") {
-                breakdown
+                breakdown.opacity(stale ? 0.65 : 1)
             }
         }
     }
@@ -78,12 +92,10 @@ struct CPUView: View {
                 .frame(height: 100)
                 .accessibilityLabel("Spotlight Indexer CPU history")
 
-                if let error = monitor.error {
-                    Text(error).foregroundStyle(.secondary)
-                } else {
-                    Text("Latest sample at \(newest.date.formatted(date: .omitted, time: .standard))")
-                        .foregroundStyle(.secondary)
-                }
+                // The axis labels the newest sample "now" or "last". Its time tells how old it is.
+                Text(stale ? "The chart ends at the last sample, taken at \(time(of: newest))."
+                           : "Latest sample at \(time(of: newest))")
+                    .foregroundStyle(.secondary)
             }.font(.caption)
         } else {
             Text(monitor.error ?? "Measuring CPU activity…")
@@ -155,7 +167,11 @@ struct CPUView: View {
     // Ages instead of clock times: a minute:second tick such as "24:00" reads as a time of day.
     private func ageLabel(_ secondsAgo: TimeInterval) -> String {
         let seconds = Int(secondsAgo.rounded())
-        return seconds == 0 ? "now" : "\u{2212}\(seconds) s"
+        return seconds == 0 ? (stale ? "last" : "now") : "\u{2212}\(seconds) s"
+    }
+
+    private func time(of sample: CPUSample) -> String {
+        sample.date.formatted(date: .omitted, time: .standard)
     }
 
     private func percentage(_ value: Double?) -> String {
@@ -191,11 +207,8 @@ final class CPUMonitor: ObservableObject {
 
     @Published private(set) var history: [CPUSample] = []
     @Published private(set) var error: String?
-    // Each sample is the CPU used since this table was read. After two intervals of
-    // the cadence it was read at, as when the window stays hidden, the table is too
-    // old to describe the present and the next reading only resets it.
-    private var baseline: (processes: [ProcessCPUTime], date: Date, cadence: TimeInterval)?
-    private var lastSample: Date?
+    private var recent = CPUHistory(window: CPUMonitor.window)
+    private var lastSample: ContinuousClock.Instant?
 
     private static var windowVisible: Bool {
         !NSApp.isHidden && NSApp.windows.contains { window in
@@ -210,7 +223,7 @@ final class CPUMonitor: ObservableObject {
         while !Task.isCancelled {
             let nextTick = clock.now.advanced(by: .seconds(Self.visibleInterval))
             let visible = Self.windowVisible
-            let backgroundDue = lastSample.map { Date().timeIntervalSince($0) >= Self.backgroundInterval } ?? true
+            let backgroundDue = lastSample.map { clock.now - $0 >= .seconds(Self.backgroundInterval) } ?? true
             if visible || (backgroundDue && samplingInBackground()) {
                 await recordSample(visible: visible)
             }
@@ -223,17 +236,10 @@ final class CPUMonitor: ObservableObject {
         do {
             let processes = try await ProcessCPUReader.read()
             guard !Task.isCancelled else { return }
-            let now = Date()
-            lastSample = now
-            defer { baseline = (processes, now, cadence) }
-            if let baseline, now.timeIntervalSince(baseline.date) <= 2 * baseline.cadence {
-                let sample = CPUSample.delta(from: baseline.processes, to: processes,
-                                             over: now.timeIntervalSince(baseline.date), at: now)
-                history.removeAll { now.timeIntervalSince($0.date) > Self.window }
-                history.append(sample)
-            } else {
-                history.removeAll()
-            }
+            let moment = CPUHistory.Moment()
+            lastSample = moment.instant
+            recent.record(processes, at: moment, cadence: cadence)
+            history = recent.samples
             error = nil
         } catch {
             guard !Task.isCancelled else { return }

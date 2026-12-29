@@ -29,7 +29,9 @@ swift test                  # run the tests
 
 **CPU activity** measures how much CPU time each Spotlight process used since the previous sample, every three seconds while the window is open, or every ten seconds in the background when the menu bar item is shown. Each reading is the change in a process's accumulated CPU time, as in Activity Monitor's CPU column, not `ps`'s average over the past minute, so a spike appears while it happens and ends when it ends. A process that started during a sample counts all of its time so far. **Spotlight Indexer** sums Apple's `mdworker`, `mdworker32`, and `mdworker_shared` processes, matching App Tamer's worker grouping. The table lists other tracked processes, including `mds`, `mds_stores`, `corespotlightd`, and Spotlight knowledge workers. The readings use one CPU core as 100%. The volume chips identify where indexing is allowed; choose one to manage its indexing. Process CPU readings apply across the Mac.
 
-A stamp on the badge names the pest level of the latest sample: **All clear** below 1 % Spotlight Indexer CPU, **Active** from 1 %, and **Infestation** from 25 %. The patch scurries while the level is above All clear; Reduce Motion keeps it still.
+A stamp on the badge names the pest level of the latest sample: **All clear** below 1 % Spotlight Indexer CPU, **Active** from 1 %, and **Infestation** from 25 %. The patch scurries while the level is above All clear; Reduce Motion keeps it still. When the indexer is quiet and indexing is off on every visible disk, the stamp says **Be gone** and the bug lies belly up.
+
+If a sample fails, the page keeps the last good figures, dimmed, with the error and the time they were taken.
 
 ## Menu bar
 

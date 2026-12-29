@@ -45,6 +45,8 @@ user-facing description of each action; keep it in step as behavior changes.
   - `CPUSample.swift`: Spotlight process grouping and the CPU used between
     two `ps` process tables (`pid`, accumulated time, executable). `ps` is the
     only unprivileged source for the system daemons' CPU time.
+  - `CPUHistory.swift`: the recent samples, and when a process table is too old
+    to measure the next one against.
 - `Sources/SpotlightDriveMonitor`: runs the fixed rule for one UUID. Its
   foreground mode requests removable-drive access for the console user.
 - `Sources/SpotlightAuthorization`: the askpass helper `sudo` runs. It checks

@@ -27,16 +27,26 @@ final class CPUTests: XCTestCase {
         XCTAssertEqual(sample.total, 128, accuracy: 0.001)
     }
 
-    func testPestLevelFollowsTheIndexerShare() throws {
+    func testPestLevelFollowsTheIndexerShare() {
         XCTAssertEqual(PestLevel(indexerCPU: 0), .clear)
         XCTAssertEqual(PestLevel(indexerCPU: 0.9), .clear)
         XCTAssertEqual(PestLevel(indexerCPU: 1), .active)
         XCTAssertEqual(PestLevel(indexerCPU: 24.9), .active)
         XCTAssertEqual(PestLevel(indexerCPU: 25), .infestation)
-        let busy = CPUSample.delta(from: [], to: [process(1, "mdworker", 0.9)], over: 3, at: Date())
-        XCTAssertEqual(busy.pestLevel, .infestation)
-        let quiet = CPUSample.delta(from: [process(2, "login", 1)], to: [process(2, "login", 2)], over: 3, at: Date())
-        XCTAssertEqual(quiet.pestLevel, .clear)
+    }
+
+    func testThePestIsGoneOnlyWhenNoVolumeIsIndexedAndTheIndexerIsQuiet() {
+        func level(_ cpu: Double, _ states: [IndexingState]) -> PestLevel {
+            PestLevel(indexerCPU: cpu, volumes: states.map {
+                Volume(path: "/Volumes/Test", name: "Test", uuid: nil, indexing: $0, indexingDetail: "", store: .unknown)
+            })
+        }
+        XCTAssertEqual(level(0, [.disabled, .searchDisabled]), .gone)
+        XCTAssertEqual(level(0, [.serverOff]), .gone)
+        XCTAssertEqual(level(0, [.disabled, .enabled]), .clear)
+        XCTAssertEqual(level(0, [.disabled, .unknown]), .clear)
+        XCTAssertEqual(level(0, []), .clear)
+        XCTAssertEqual(level(40, [.disabled]), .infestation, "A busy indexer is not gone, whatever the setting says.")
     }
 
     func testProcessesThatStartedInsideTheIntervalBringTheirWholeCounter() {

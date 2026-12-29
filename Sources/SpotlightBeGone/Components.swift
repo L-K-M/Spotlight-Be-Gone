@@ -94,9 +94,9 @@ private struct MascotBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.35, paused: reduceMotion || level == nil || level == .clear)) { context in
+        TimelineView(.animation(minimumInterval: 0.35, paused: reduceMotion || !scurries)) { context in
             let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.35)
-            PestBadge()
+            PestBadge(pose: level == .gone ? .bellyUp : .running)
                 .offset(x: jitter(tick), y: jitter(tick &+ 11) * 0.6)
                 .animation(.linear(duration: 0.3), value: tick)
         }
@@ -104,6 +104,8 @@ private struct MascotBadge: View {
             if let level { PestStamp(level: level).offset(x: 8, y: 7) }
         }
     }
+
+    private var scurries: Bool { level == .active || level == .infestation }
 
     private func jitter(_ tick: Int) -> CGFloat { CGFloat((tick * 7 % 5) - 2) * 0.8 }
 }
@@ -113,7 +115,8 @@ private struct PestStamp: View {
 
     private var ink: Color {
         switch level {
-        case .clear: return .leaf
+        // The label is cream in both appearances, so `leaf`, which lightens in dark mode, would fade.
+        case .gone, .clear: return .evergreen
         case .active: return Color(red: 0.78, green: 0.47, blue: 0.03)
         case .infestation: return Color(red: 0.81, green: 0.30, blue: 0.19)
         }
@@ -128,7 +131,8 @@ private struct PestStamp: View {
             .overlay(Capsule().strokeBorder(ink, lineWidth: 1.5))
             .rotationEffect(.degrees(-7))
             .accessibilityLabel("Pest level: \(level.rawValue)")
-            .help("Spotlight Indexer CPU in the latest sample: \(level.rawValue)")
+            .help(level == .gone ? "Indexing is off on every visible disk, and the indexer is quiet."
+                                 : "Spotlight Indexer CPU in the latest sample: \(level.rawValue)")
     }
 }
 
@@ -137,15 +141,19 @@ struct MetricCard: View {
     let value: String
     let symbol: String
     let tint: Color
+    /// The value is an earlier reading, kept because the latest one failed.
+    var stale = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
             HStack(spacing: 9) {
-                Circle().fill(tint).frame(width: 8, height: 8)
+                Circle().fill(stale ? Color.secondary : tint).frame(width: 8, height: 8)
                 Text(value).font(.system(size: 24, weight: .bold, design: .rounded))
                     .tracking(-0.5).monospacedDigit()
+                    .foregroundStyle(stale ? Color.secondary : Color.primary)
+                    .accessibilityLabel(stale ? "\(value), last reading" : value)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(14)

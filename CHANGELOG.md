@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CPU page's subtitle says what the page shows instead of naming App Tamer.
 - The size of a disk's Spotlight index is measured only when you choose
   **Measure**, so opening a volume page no longer scans the disk. A disk without
   an index directory shows 0 bytes without a scan.
@@ -55,9 +56,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An index size measured as administrator was lost as soon as you opened
   another page, and returning to the disk showed "Access required" again.
   Measurements are now kept for the session.
+- A failed CPU sample no longer empties the CPU page. The last good figures stay,
+  dimmed, with the error and the time they were taken, and the chart's axis ends
+  at "last" instead of "now".
+- Correcting the Mac's clock no longer distorts a CPU reading.
+- The badge's **All clear** stamp is readable in dark mode.
 
 ### Added
 
+- The CPU page's badge says **Be gone**, with the bug belly up, once indexing is
+  off on every visible disk and the indexer is quiet.
 - **Copy log** on the action log page puts every entry with its command, exit
   status and result on the clipboard as text.
 - **Volume details** links to the Spotlight page in System Settings.

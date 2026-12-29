@@ -2,10 +2,17 @@ import SwiftUI
 
 /// A screen-printed field patch, drawn in a 144 × 76 point design space.
 struct PestBadge: View {
+    enum Pose { case running, bellyUp }
+
+    var pose = Pose.running
+
     private let ink = Color(red: 0.13, green: 0.14, blue: 0.12)
     private let paper = Color(red: 1.00, green: 0.94, blue: 0.77)
     private let gold = Color(red: 0.99, green: 0.70, blue: 0.13)
     private let red = Color(red: 0.78, green: 0.22, blue: 0.12)
+    private let mahogany = Color(red: 0.43, green: 0.16, blue: 0.11)
+    private let chestnut = Color(red: 0.69, green: 0.28, blue: 0.14)
+    private let copper = Color(red: 0.86, green: 0.46, blue: 0.24)
 
     var body: some View {
         Canvas { context, size in
@@ -13,7 +20,10 @@ struct PestBadge: View {
             context.translateBy(x: (size.width - 144 * scale) / 2, y: (size.height - 76 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
             drawPatch(in: context)
-            drawCockroach(in: context)
+            switch pose {
+            case .running: drawCockroach(in: context)
+            case .bellyUp: drawDefeatedBug(in: context)
+            }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -53,9 +63,6 @@ struct PestBadge: View {
         var bug = context
         bug.translateBy(x: 72, y: 38)
         bug.rotate(by: .degrees(-14))
-        let mahogany = Color(red: 0.43, green: 0.16, blue: 0.11)
-        let chestnut = Color(red: 0.69, green: 0.28, blue: 0.14)
-        let copper = Color(red: 0.86, green: 0.46, blue: 0.24)
 
         // Splayed tibiae carry the outward-facing spines of a running cockroach.
         for side: CGFloat in [-1, 1] {
@@ -135,6 +142,46 @@ struct PestBadge: View {
         printShape(shield, fill: copper, width: 1.7, in: bug)
         ellipse(8.4, -5.9, 8.8, 11.7, fill: mahogany, width: 0, in: bug)
         stroke([(12, -5.1), (15, -4), (16.1, -2.4)], color: chestnut, width: 1.1, in: bug)
+    }
+
+    /// Belly up with its legs in the air: what is left once indexing is off everywhere.
+    private func drawDefeatedBug(in context: GraphicsContext) {
+        var bug = context
+        bug.translateBy(x: 70, y: 46)
+        bug.rotate(by: .degrees(-6))
+
+        // Bent legs point up from the belly, each ending in a small hooked foot.
+        let legs: [(x: CGFloat, lean: CGFloat)] = [(-15, -4), (-8, -1.5), (-1, 1), (6, 3), (12, 5), (17, 7)]
+        for (x, lean) in legs {
+            let knee: (CGFloat, CGFloat) = (x + lean * 0.4, -16)
+            let foot: (CGFloat, CGFloat) = (x + lean, -24)
+            stroke([(x, -6), knee, foot, (foot.0 + 2.4, foot.1 + 1.2)], color: ink, width: 1.7, in: bug)
+        }
+
+        // The body seen from the side: a rounded shell with belly segments and a tail.
+        stroke([(-24, 1), (-31, -3)], color: ink, width: 1.3, in: bug)
+        stroke([(-24, 3), (-31, 5)], color: ink, width: 1.3, in: bug)
+        let body = Path(ellipseIn: CGRect(x: -25, y: -8, width: 48, height: 17))
+        printShape(body, fill: mahogany, width: 1.7, in: bug)
+        for x: CGFloat in [-13, -5, 3, 11] {
+            let segment = Path { p in
+                p.move(to: CGPoint(x: x, y: -7))
+                p.addQuadCurve(to: CGPoint(x: x, y: 8), control: CGPoint(x: x + 3, y: 0.5))
+            }
+            bug.stroke(segment, with: .color(copper), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+        }
+
+        // Head with crossed-out eye; the antennae droop to the ground.
+        ellipse(20, -6, 13, 12, fill: chestnut, width: 1.6, in: bug)
+        stroke([(25, -3), (29, 1)], color: paper, width: 1.3, in: bug)
+        stroke([(29, -3), (25, 1)], color: paper, width: 1.3, in: bug)
+        let droop = Path { p in
+            p.move(to: CGPoint(x: 31, y: 2))
+            p.addQuadCurve(to: CGPoint(x: 44, y: 13), control: CGPoint(x: 41, y: 1))
+            p.move(to: CGPoint(x: 30, y: 4))
+            p.addQuadCurve(to: CGPoint(x: 38, y: 16), control: CGPoint(x: 37, y: 6))
+        }
+        bug.stroke(droop, with: .color(ink), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
     }
 
     private func polygon(_ points: [(CGFloat, CGFloat)]) -> Path {
