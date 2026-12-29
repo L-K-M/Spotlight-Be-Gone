@@ -7,15 +7,33 @@ struct SpotlightBeGoneApp: App {
 
     var body: some Scene {
         Window("Spotlight Be Gone", id: "main") {
-            ContentView().frame(minWidth: 840, minHeight: 550)
+            ContentView(cpu: delegate.cpu)
         }
         .defaultSize(width: 1020, height: 720)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .commands { CommandGroup(replacing: .newItem) { } }
+        .commands {
+            CommandGroup(replacing: .newItem) { }
+            CommandGroup(replacing: .help) {
+                Link("Spotlight Be Gone Help", destination: URL(string: "https://github.com/L-K-M/Spotlight-Be-Gone#readme")!)
+            }
+        }
+
+        Settings { SettingsView() }
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    let cpu = CPUMonitor()
+    private lazy var menuBarItem = MenuBarItem(cpu: cpu)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        menuBarItem.followSetting()
+        Task { await cpu.run(samplingInBackground: { MenuBarExtraSetting.isEnabled }) }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !MenuBarExtraSetting.isEnabled
+    }
 }

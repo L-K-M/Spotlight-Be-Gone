@@ -17,8 +17,8 @@ user-facing description of each action; keep it in step as behavior changes.
 
 ## Stack and layout
 
-- Swift 5.9+, SwiftUI, no third-party dependencies. The package manifest is
-  `Package.swift`; there is no Xcode project.
+- Swift 6 language mode (tools 6.0+), SwiftUI, no third-party dependencies. The
+  package manifest is `Package.swift`; there is no Xcode project.
 - `Sources/SpotlightCore`: the logic behind the UI, unit tested.
   - `CommandRunner.swift`: runs read-only probes with a fixed `PATH` and C
     locale under a deadline (10 s by default; a probe that macOS holds, as on
@@ -42,15 +42,22 @@ user-facing description of each action; keep it in step as behavior changes.
     remembered for the session as a security-scoped URL (uses AppKit).
   - `Status.swift`: volume, indexing (one `mdutil -a -s` pass, with per-disk
     fallbacks), store and service probes and parsers.
-  - `CPUSample.swift`: `ps` sampling and the Spotlight process grouping.
+  - `CPUSample.swift`: Spotlight process grouping and the CPU used between
+    two `ps` process tables (`pid`, accumulated time, executable). `ps` is the
+    only unprivileged source for the system daemons' CPU time.
+  - `CPUHistory.swift`: the recent samples, and when a process table is too old
+    to measure the next one against.
 - `Sources/SpotlightDriveMonitor`: runs the fixed rule for one UUID. Its
   foreground mode requests removable-drive access for the console user.
 - `Sources/SpotlightAuthorization`: the askpass helper `sudo` runs. It checks
   that it runs as the console user, shows the password or smart-card prompt,
   and answers `sudo` over its private pipe.
 - `Sources/SpotlightBeGone`: the SwiftUI app (sidebar, volume, service, CPU
-  and action views, the pest-control badge; `AppModel` serializes refreshes
-  and actions).
+  and action views, the pest-control badge; `MenuBarItem` is the opt-in menu
+  bar item, built with AppKit because SwiftUI's `MenuBarExtra` shrinks a chart
+  in a menu to icon size;
+  `AppModel` serializes refreshes and actions; `AppDelegate` owns the CPU
+  monitor and runs it for the lifetime of the app).
 - `Resources/Info.plist`: bundle metadata and the single version source.
 - `scripts/build-app.sh`: builds the app and both helpers, assembles
   `dist/Spotlight Be Gone.app`, and ad-hoc signs the nested helpers before
@@ -58,11 +65,16 @@ user-facing description of each action; keep it in step as behavior changes.
   `scripts/generate-icon.swift` draws the app icon with AppKit at build time;
   there is no committed icon master.
 - `Tests/SpotlightCoreTests`: XCTest suites for the core.
+- `Tests/SpotlightBeGoneTests`: tests for the app target (`@testable import
+  SpotlightBeGone`), such as `AppModel`'s serialization. They may run the
+  read-only status probes but must never run a mutating command; use requests
+  that fail before any command runs. Point code under test at temporary files:
+  a test must never read or write the real action log in Application Support.
 
 ## Commands
 
 ```sh
-swift test                         # core tests
+swift test                         # core and app tests
 scripts/build.sh --no-reveal       # family build entry point (lkm-build engine)
 scripts/build.sh --install         # …then copy the app to /Applications
 scripts/build.sh --check           # print the resolved config; build nothing
@@ -132,6 +144,14 @@ refuses a tag that does not match the plist version.
   `LICENSE` still is. The app bundles no third-party components today. Before
   adding a dependency or bundled asset, confirm its license allows
   redistribution and ship its notices in the app (see README § License).
+
+## Mac checks on GitHub
+
+GitHub has few Mac machines, so its Mac jobs run only for releases and when
+started by hand: `gh workflow run ci.yml --ref <branch>`. On pull requests
+they are skipped. After changing code that only a Mac can build, run the build
+and the tests on a Mac before merging, or start the job by hand and wait for
+it.
 
 <!-- shared-rules:start -->
 
