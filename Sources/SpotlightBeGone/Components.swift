@@ -9,6 +9,12 @@ extension Color {
     static let fieldGround = adaptive(light: 0xF4EFDf, dark: 0x1C2925)
     static let cardFill = adaptive(light: 0xFFFCF3, dark: 0x283830)
     static let fieldRule = adaptive(light: 0xCECAB4, dark: 0x4F6154)
+    /// Gold that keeps its contrast on cream cards (light) and dark cards (dark).
+    static let ochre = adaptive(light: 0xC8901A, dark: 0xF3C452)
+    // The mascot header is printed on cream in light mode and on dark field
+    // paper in dark mode, so it does not glare in an otherwise dark window.
+    static let patchPaper = adaptive(light: 0xFFF5DD, dark: 0x2B3A31)
+    static let patchInk = adaptive(light: 0x17352D, dark: 0xFFF5DD)
     // Lighter than system red so it stays legible on the dark button bezel.
     static let destructive = adaptive(light: 0xFF3B30, dark: 0xFF6B5C)
 
@@ -61,7 +67,7 @@ struct PageHeader: View {
                         .tracking(-1).fixedSize(horizontal: false, vertical: true)
                 }
                 Text(subtitle).font(.callout)
-                    .foregroundStyle(showsMascot ? Color.evergreen.opacity(0.84) : Color.secondary)
+                    .foregroundStyle(showsMascot ? Color.patchInk.opacity(0.84) : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             if showsMascot {
@@ -71,11 +77,11 @@ struct PageHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(showsMascot ? 16 : 0)
-        .foregroundStyle(showsMascot ? Color.evergreen : Color.primary)
+        .foregroundStyle(showsMascot ? Color.patchInk : Color.primary)
         .background {
             if showsMascot {
-                RoundedRectangle(cornerRadius: 10).fill(Color.fieldPaper)
-                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.evergreen.opacity(0.35)) }
+                RoundedRectangle(cornerRadius: 10).fill(Color.patchPaper)
+                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.patchInk.opacity(0.35)) }
             }
         }
         .accessibilityElement(children: .combine)
@@ -88,9 +94,9 @@ private struct MascotBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.35, paused: reduceMotion || level == nil || level == .clear)) { context in
+        TimelineView(.animation(minimumInterval: 0.35, paused: reduceMotion || !scurries)) { context in
             let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.35)
-            PestBadge()
+            PestBadge(pose: level == .gone ? .bellyUp : .running)
                 .offset(x: jitter(tick), y: jitter(tick &+ 11) * 0.6)
                 .animation(.linear(duration: 0.3), value: tick)
         }
@@ -98,6 +104,8 @@ private struct MascotBadge: View {
             if let level { PestStamp(level: level).offset(x: 8, y: 7) }
         }
     }
+
+    private var scurries: Bool { level == .active || level == .infestation }
 
     private func jitter(_ tick: Int) -> CGFloat { CGFloat((tick * 7 % 5) - 2) * 0.8 }
 }
@@ -107,7 +115,8 @@ private struct PestStamp: View {
 
     private var ink: Color {
         switch level {
-        case .clear: return .leaf
+        // The label is cream in both appearances, so `leaf`, which lightens in dark mode, would fade.
+        case .gone, .clear: return .evergreen
         case .active: return Color(red: 0.78, green: 0.47, blue: 0.03)
         case .infestation: return Color(red: 0.81, green: 0.30, blue: 0.19)
         }
@@ -122,7 +131,8 @@ private struct PestStamp: View {
             .overlay(Capsule().strokeBorder(ink, lineWidth: 1.5))
             .rotationEffect(.degrees(-7))
             .accessibilityLabel("Pest level: \(level.rawValue)")
-            .help("Spotlight Indexer CPU in the latest sample: \(level.rawValue)")
+            .help(level == .gone ? "Indexing is off on every visible disk, and the indexer is quiet."
+                                 : "Spotlight Indexer CPU in the latest sample: \(level.rawValue)")
     }
 }
 
@@ -131,15 +141,19 @@ struct MetricCard: View {
     let value: String
     let symbol: String
     let tint: Color
+    /// The value is an earlier reading, kept because the latest one failed.
+    var stale = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
             HStack(spacing: 9) {
-                Circle().fill(tint).frame(width: 8, height: 8)
+                Circle().fill(stale ? Color.secondary : tint).frame(width: 8, height: 8)
                 Text(value).font(.system(size: 24, weight: .bold, design: .rounded))
                     .tracking(-0.5).monospacedDigit()
+                    .foregroundStyle(stale ? Color.secondary : Color.primary)
+                    .accessibilityLabel(stale ? "\(value), last reading" : value)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(14)
@@ -181,12 +195,19 @@ struct ActionRow: View {
                 Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 2)
-            Button(action: action) {
-                // A disabled destructive action looks like any other disabled button, so an
-                // available one cannot be mistaken for it in Dark mode.
-                Text(button).foregroundStyle(destructive && isEnabled ? Color.destructive : Color.primary)
+            Button(role: destructive ? .destructive : nil, action: action) {
+                // An explicit colour overrides the system's disabled styling, even
+                // `Color.primary`, and macOS does not tint destructive push buttons by
+                // itself. Apply red only while the row is enabled; otherwise leave the
+                // label to the system, which dims it when the row is disabled.
+                if destructive && isEnabled {
+                    Text(button).foregroundStyle(Color.destructive)
+                } else {
+                    Text(button)
+                }
             }
-            .accessibilityLabel(title)
+            // The visible label stays the spoken one, so Voice Control accepts what is on screen.
+            .accessibilityHint(detail)
         }.padding(.horizontal, 16).padding(.vertical, 13)
     }
 }

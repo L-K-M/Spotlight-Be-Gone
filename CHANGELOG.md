@@ -9,6 +9,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CPU page's subtitle says what the page shows instead of naming App Tamer.
+- The size of a disk's Spotlight index is measured only when you choose
+  **Measure**, so opening a volume page no longer scans the disk. A disk without
+  an index directory shows 0 bytes without a scan.
+- The result banner names the disk or service it is about. In the action log and
+  under **Remembered drives** only the status symbol is coloured, so the text
+  stays readable, and a rule that has not run yet shows a clock.
+- A newly saved drive rule names Spotlight Be Gone as its app, so that Login
+  Items in System Settings can list the rule under the app.
+- The confirmation button no longer dims for a moment every 15 seconds while
+  the background status check runs. A change confirmed during the check
+  starts as soon as it finishes.
+- The macOS administrator dialog for service and startup-disk changes says
+  what it authorizes, such as "Spotlight Be Gone wants to turn off Spotlight
+  indexing on “Macintosh HD”.", instead of "wants to change a system setting".
+- In dark mode the CPU page header is printed on dark field paper instead of
+  a bright cream card. Status dots use the theme's leaf and ochre instead of
+  system blue and teal.
+
+### Fixed
+
+- **Keep off…** appears only for the startup disk and disks mounted directly in
+  /Volumes, like the checkbox when you turn indexing off. Neither is offered for
+  a disk name with a tab or another control character, for which a rule was saved
+  that the drive monitor could never apply.
+- When a volume's status has to be read on its own, a report that names another
+  disk, or none, no longer counts as that volume's indexing state.
+- Entries restored from the saved action log showed the time the app was
+  launched instead of when each change ran. They keep their own time now.
+- When **Keep indexing off after restart or reconnect** was checked but turning
+  indexing off failed or could not be confirmed, the drive was silently not
+  remembered. The app now says so and how to remember it later.
+- The window no longer re-renders every page on each 3-second CPU sample; only
+  the views that show a sample observe them, and the diagnostic report is built
+  when you copy it.
+- The footer no longer flashes a spinner and disables **Refresh** during the
+  background status check every 15 seconds. Progress shows for a refresh you
+  start, and a refresh requested while a background check runs reads the
+  system again once it finishes.
+- Disabled action buttons, such as **Remove…** while indexing is on, now look
+  disabled instead of keeping their full-strength label. The red confirmation
+  button is reserved for removing or rebuilding an index and for unloading or
+  disabling the Spotlight service; turning indexing or searches off on a disk
+  is reversible and no longer uses it.
+- An index size measured as administrator was lost as soon as you opened
+  another page, and returning to the disk showed "Access required" again.
+  Measurements are now kept for the session.
+- A failed CPU sample no longer empties the CPU page. The last good figures stay,
+  dimmed, with the error and the time they were taken, and the chart's axis ends
+  at "last" instead of "now".
+- Correcting the Mac's clock no longer distorts a CPU reading.
+- The badge's **All clear** stamp is readable in dark mode.
+
+### Added
+
+- The CPU page's badge says **Be gone**, with the bug belly up, once indexing is
+  off on every visible disk and the indexer is quiet.
+- **Copy log** on the action log page puts every entry with its command, exit
+  status and result on the clipboard as text.
+- **Volume details** links to the Spotlight page in System Settings.
+- Volume rows in the sidebar mark their indexing state with a filled dot (on),
+  a ring (off) or a question mark (unknown), so the list scans at a glance. A
+  row's tooltip shows a long volume name in full and a fixed page's shortcut.
+
+## [1.3.0] - 2026-12-04
+
+### Changed
+
 - The result banner steps aside after eight seconds once a change was verified,
   requested or cancelled; a failed or unconfirmed change stays until dismissed.
   Opening the action log from the sidebar also clears the banner.
@@ -29,9 +97,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- When CPU sampling fails, the chart caption keeps the time of the last
-  sample next to the error. The axis labels the newest sample "now", so the
-  error alone let old samples pass for current ones.
 - The CPU chart's time axis shows ages ("−60 s", "now") instead of
   minute:second values that read as clock times, and its window grows with the
   first minute of history so a fresh chart is not mostly empty.
@@ -100,8 +165,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2] - 2026-12-01
 
-Released as the tag `v1.2`. The version in `Info.plist` was later bumped to
-1.2.0 without a tag; the next `scripts/release.sh X.Y.Z` lines the two up.
+Released as the tag `v1.2`.
 
 ### Added
 

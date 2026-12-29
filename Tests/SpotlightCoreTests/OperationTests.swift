@@ -35,6 +35,54 @@ final class OperationTests: XCTestCase {
         }
     }
 
+    func testRememberingADriveNeedsAVerifiedChangeAndReportsASkip() {
+        let stop = OperationRequest(.stopIndexing, volume: disk())
+        XCTAssertEqual(stop.rememberFollowUp(requested: true, outcome: .verified), .install)
+        XCTAssertEqual(stop.rememberFollowUp(requested: true, outcome: .cancelled), .none)
+        for outcome in [OperationOutcome.unconfirmed, .failed, .requested] {
+            guard case .skipped(let reason) = stop.rememberFollowUp(requested: true, outcome: outcome) else {
+                return XCTFail("A requested rule must not be dropped silently after \(outcome.rawValue).")
+            }
+            XCTAssertTrue(reason.hasPrefix("Not remembered:"), reason)
+            XCTAssertLessThanOrEqual(reason.count, 110, "The banner shows two lines at the minimum window width.")
+        }
+        for outcome in [OperationOutcome.verified, .unconfirmed, .failed, .cancelled, .requested] {
+            XCTAssertEqual(stop.rememberFollowUp(requested: false, outcome: outcome), .none)
+            XCTAssertEqual(OperationRequest(.startIndexing, volume: disk()).rememberFollowUp(requested: true, outcome: outcome), .none)
+            XCTAssertEqual(OperationRequest(.stopIndexing).rememberFollowUp(requested: true, outcome: outcome), .none)
+        }
+    }
+
+    func testDestructiveStyleIsReservedForErasingOrMacWideActions() {
+        let destructive: Set<OperationKind> = [.eraseIndex, .rebuildIndex, .unloadService, .disableService]
+        let reversible: Set<OperationKind> = [.stopIndexing, .startIndexing, .stopSearching, .loadService, .enableService]
+        XCTAssertEqual(destructive.union(reversible), Set(OperationKind.allCases), "Classify every action.")
+        for kind in destructive { XCTAssertTrue(kind.destructive, kind.rawValue) }
+        for kind in reversible { XCTAssertFalse(kind.destructive, kind.rawValue) }
+    }
+
+    func testAdministratorPromptNamesTheActionAndTarget() {
+        let startup = Volume(path: "/", name: "Macintosh HD", uuid: diskID, indexing: .enabled,
+                             indexingDetail: "", store: .present)
+        XCTAssertEqual(OperationRequest(.stopIndexing, volume: startup).authorizationPrompt,
+                       "Spotlight Be Gone wants to turn off Spotlight indexing on “Macintosh HD”.")
+        XCTAssertEqual(OperationRequest(.unloadService).authorizationPrompt,
+                       "Spotlight Be Gone wants to unload the Spotlight metadata service for this Mac.")
+        for kind in OperationKind.allCases {
+            let volume = kind.mdutilFlags == nil ? nil : startup
+            let prompt = OperationRequest(kind, volume: volume).authorizationPrompt
+            XCTAssertTrue(prompt.hasPrefix("Spotlight Be Gone wants to "), prompt)
+            XCTAssertNotEqual(prompt, "Spotlight Be Gone wants to change a system setting.")
+        }
+    }
+
+    func testAdministratorPromptKeepsAVolumeNameOnOneBoundedLine() {
+        XCTAssertEqual(OperationRequest.displayName("Line\none\tand\u{7}bell"), "Line one and bell")
+        let long = OperationRequest.displayName(String(repeating: "x", count: 200))
+        XCTAssertEqual(long.count, 60)
+        XCTAssertTrue(long.hasSuffix("…"))
+    }
+
     func testExternalVolumeSelectionAcceptsOnlyTheSelectedMount() {
         let target = "/Volumes/Léa’s backup"
         XCTAssertTrue(VolumeAccess.matches(URL(fileURLWithPath: target), path: target))

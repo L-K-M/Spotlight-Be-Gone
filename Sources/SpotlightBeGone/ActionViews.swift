@@ -43,7 +43,7 @@ struct ConfirmView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(request.targetName).font(.headline)
                 if request.kind == .eraseIndex {
-                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Measurement pending"))
+                    Text("Index size on disk · " + (request.indexSize?.displayText ?? "Not measured"))
                         .font(.callout.weight(.medium))
                     if case .measured = request.indexSize {
                         Text(request.indexSize?.detail ?? "").font(.caption).foregroundStyle(.secondary)
@@ -88,8 +88,15 @@ struct ConfirmView: View {
 
 struct LogView: View {
     let entries: [ActivityEntry]
-    let report: String
+    /// Built when the user copies it, so it holds the latest status and sample.
+    let report: () -> String
     @State private var copied = false
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = true
+    }
 
     // Entries survive relaunches, so an older one needs its day as well as its time.
     private static func timestamp(_ date: Date) -> String {
@@ -103,14 +110,16 @@ struct LogView: View {
             PageHeader(symbol: "clock.arrow.circlepath", title: "Action log",
                        subtitle: "The last \(ActivityLogStore.limit) changes on this Mac, newest first.")
             HStack(spacing: 10) {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(report, forType: .string)
-                    copied = true
-                } label: {
+                Button { copy(report()) } label: {
                     Label("Copy diagnostic report", systemImage: "doc.on.doc")
                 }
                 .help("Copy the current status as text for a bug report. Volume identifiers are not included.")
+                if !entries.isEmpty {
+                    Button { copy(ActivityEntry.text(for: entries)) } label: {
+                        Label("Copy log", systemImage: "list.bullet.clipboard")
+                    }
+                    .help("Copy every entry below with its command and result as text.")
+                }
                 if copied { Text("Copied").foregroundStyle(.secondary) }
             }
             .task(id: copied) {
@@ -126,8 +135,12 @@ struct LogView: View {
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
-                        Label(entry.outcome.rawValue, systemImage: entry.outcome.symbol)
-                            .font(.callout.weight(.semibold)).foregroundStyle(entry.outcome.color)
+                        Label {
+                            Text(entry.outcome.rawValue)
+                        } icon: {
+                            Image(systemName: entry.outcome.symbol).foregroundStyle(entry.outcome.color)
+                        }
+                        .font(.callout.weight(.semibold))
                         Spacer()
                         Text(Self.timestamp(entry.date)).font(.caption).foregroundStyle(.secondary)
                     }

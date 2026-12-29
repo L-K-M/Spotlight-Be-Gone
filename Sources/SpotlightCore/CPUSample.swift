@@ -9,14 +9,22 @@ public struct CPUFamily: Identifiable, Sendable {
 
 // The badge stamp on the CPU page: how busy the Spotlight workers are in the latest sample.
 public enum PestLevel: String, Sendable {
+    /// The indexer is quiet and no visible volume lets it work.
+    case gone = "Be gone"
     case clear = "All clear"
     case active = "Active"
     case infestation = "Infestation"
 
-    public init(indexerCPU: Double) {
-        if indexerCPU < 1 { self = .clear }
+    public init(indexerCPU: Double, volumes: [Volume]? = nil) {
+        if indexerCPU < 1 { self = Self.allOff(volumes) ? .gone : .clear }
         else if indexerCPU < 25 { self = .active }
         else { self = .infestation }
+    }
+
+    // A volume in an unknown state may still be indexed.
+    private static func allOff(_ volumes: [Volume]?) -> Bool {
+        guard let volumes, !volumes.isEmpty else { return false }
+        return volumes.allSatisfy { [.disabled, .searchDisabled, .serverOff].contains($0.indexing) }
     }
 }
 
@@ -41,7 +49,6 @@ public struct CPUSample: Identifiable, Sendable {
     public var total: Double { families.reduce(0) { $0 + $1.percent } }
     public var indexerCPU: Double { families.first { $0.name == Self.indexerName }?.percent ?? 0 }
     public var indexerCount: Int { families.first { $0.name == Self.indexerName }?.count ?? 0 }
-    public var pestLevel: PestLevel { PestLevel(indexerCPU: indexerCPU) }
 
     // ps may report the canonical framework path or its public symlinks.
     private static let knownExecutables: [String: String] = {

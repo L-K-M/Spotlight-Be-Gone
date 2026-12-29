@@ -45,6 +45,8 @@ user-facing description of each action; keep it in step as behavior changes.
   - `CPUSample.swift`: Spotlight process grouping and the CPU used between
     two `ps` process tables (`pid`, accumulated time, executable). `ps` is the
     only unprivileged source for the system daemons' CPU time.
+  - `CPUHistory.swift`: the recent samples, and when a process table is too old
+    to measure the next one against.
 - `Sources/SpotlightDriveMonitor`: runs the fixed rule for one UUID. Its
   foreground mode requests removable-drive access for the console user.
 - `Sources/SpotlightAuthorization`: the askpass helper `sudo` runs. It checks
@@ -61,11 +63,16 @@ user-facing description of each action; keep it in step as behavior changes.
   `scripts/generate-icon.swift` draws the app icon with AppKit at build time;
   there is no committed icon master.
 - `Tests/SpotlightCoreTests`: XCTest suites for the core.
+- `Tests/SpotlightBeGoneTests`: tests for the app target (`@testable import
+  SpotlightBeGone`), such as `AppModel`'s serialization. They may run the
+  read-only status probes but must never run a mutating command; use requests
+  that fail before any command runs. Point code under test at temporary files:
+  a test must never read or write the real action log in Application Support.
 
 ## Commands
 
 ```sh
-swift test                         # core tests
+swift test                         # core and app tests
 scripts/build.sh --no-reveal       # family build entry point (lkm-build engine)
 scripts/build.sh --install         # …then copy the app to /Applications
 scripts/build.sh --check           # print the resolved config; build nothing
@@ -135,6 +142,14 @@ refuses a tag that does not match the plist version.
   `LICENSE` still is. The app bundles no third-party components today. Before
   adding a dependency or bundled asset, confirm its license allows
   redistribution and ship its notices in the app (see README § License).
+
+## Mac checks on GitHub
+
+GitHub has few Mac machines, so its Mac jobs run only for releases and when
+started by hand: `gh workflow run ci.yml --ref <branch>`. On pull requests
+they are skipped. After changing code that only a Mac can build, run the build
+and the tests on a Mac before merging, or start the job by hand and wait for
+it.
 
 <!-- shared-rules:start -->
 
